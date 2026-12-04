@@ -11,6 +11,7 @@ import androidx.fragment.app.FragmentActivity;
 import androidx.fragment.app.FragmentManager;
 import androidx.lifecycle.ViewModelProvider;
 
+import cc.huoyan.retail.R;
 import cc.huoyan.retail.RetailConstants;
 import cc.huoyan.retail.common.GsonUtil;
 import cc.huoyan.retail.common.ui.LoadingDialog;
@@ -134,8 +135,8 @@ public final class ActivationFlowFragment extends Fragment implements ModelActiv
         boolean loading = stage == ModelActivationPresenter.Stage.QUERYING || stage == ModelActivationPresenter.Stage.ACTIVATING;
         if (!loading) close("modelLoading");
         if (loading) {
-            String text = stage == ModelActivationPresenter.Stage.QUERYING ? "正在读取模型列表…"
-                    : session.switching ? "正在切换模型…" : "正在激活…";
+            String text = getString(stage == ModelActivationPresenter.Stage.QUERYING ? R.string.activation_models_loading
+                    : session.switching ? R.string.activation_model_switching : R.string.activation_working);
             LoadingDialog dialog = (LoadingDialog) getChildFragmentManager().findFragmentByTag("modelLoading");
             if (dialog == null) {
                 dialog = new LoadingDialog(text);
@@ -162,8 +163,9 @@ public final class ActivationFlowFragment extends Fragment implements ModelActiv
                 codes.add(model.getModelCode());
                 if (session.switching && model.isCurrent()) current = model.getModelCode();
             }
-            SelectOptionDialog.show(getChildFragmentManager(), CHOICE, session.switching ? "切换模型" : "选择模型",
-                    session.switching ? "请选择要切换的模型" : "请选择本次使用的识别模型",
+            SelectOptionDialog.show(getChildFragmentManager(), CHOICE, getString(session.switching
+                            ? R.string.switch_model : R.string.activation_model_select),
+                    getString(session.switching ? R.string.activation_model_switch_hint : R.string.activation_model_select_hint),
                     labels, codes, current, true);
         } else if (stage == ModelActivationPresenter.Stage.FINISHED) {
             BaseResult result = session.result;
@@ -172,10 +174,11 @@ public final class ActivationFlowFragment extends Fragment implements ModelActiv
                 return;
             }
             if (result.getCode() == 0)
-                ToastEx.showSuccessToast(requireContext(), session.switching ? "模型切换成功" : "激活成功");
+                ToastEx.showSuccessToast(requireContext(), getString(session.switching
+                        ? R.string.activation_model_switched : R.string.activation_succeeded));
             else
                 ToastEx.createToast(requireContext(), result.getReason() == null || result.getReason().trim().isEmpty()
-                        ? "操作失败（" + result.getCode() + "）" : result.getReason());
+                        ? getString(R.string.activation_failed_code, result.getCode()) : result.getReason());
             if (session.submitted)
                 getParentFragmentManager().setFragmentResult(RESULT, new Bundle());
             session.consumed();
@@ -247,7 +250,8 @@ public final class ActivationFlowFragment extends Fragment implements ModelActiv
             if (code == null || code.trim().isEmpty()) throw new IllegalArgumentException();
             session.input(code);
         } catch (RuntimeException error) {
-            ToastEx.createToast(requireContext(), scanned ? "二维码缺少有效激活信息" : "激活码读取失败，请重试");
+            ToastEx.createToast(requireContext(), getString(scanned
+                    ? R.string.activation_scan_invalid : R.string.activation_read_code_failed));
             render();
         }
     }

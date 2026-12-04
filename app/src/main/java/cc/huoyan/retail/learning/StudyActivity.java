@@ -368,7 +368,8 @@ public abstract class StudyActivity extends BaseActivity implements StudyPresent
         if (cc.huoyan.retail.sdk.SdkPermissionGuide.showIfRequired(this, reason)) return;
         if (message == R.string.tip_no_goods_selected)
             ToastEx.showFailureToast(this, getString(message));
-        else Toast.makeText(this, getString(message, reason), Toast.LENGTH_LONG).show();
+        else ToastEx.showFailureToast(this, getString(message,
+                cc.huoyan.retail.common.LocalizedText.message(this, reason)));
     }
 
     /**

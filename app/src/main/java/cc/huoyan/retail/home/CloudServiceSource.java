@@ -27,12 +27,13 @@ final class CloudServiceSource implements CloudServicePresenter.Source {
     }
 
     /**
-     * 执行一次绑定、开启或同步操作；所有分支都由回执决定成功。
+     * 执行一次绑定、开关或同步操作；所有分支都由回执决定成功。
      */
     @Override
     public Result run(CloudServicePresenter.Action action, String input) {
         SPManager store = SPManager.getInstance();
-        if (action != CloudServicePresenter.Action.BIND && !store.hasBoundShop())
+        if (action != CloudServicePresenter.Action.BIND && action != CloudServicePresenter.Action.DISABLE
+                && !store.hasBoundShop())
             return new Result(false, LocalizedText.get(action == CloudServicePresenter.Action.ENABLE
                     ? R.string.cloud_bind_shop_first : R.string.cloud_sync_bind_shop_first));
         HuoyanSdkClient client = SdkChannelManager.getInstance().getClient();
@@ -52,10 +53,14 @@ final class CloudServiceSource implements CloudServicePresenter.Source {
             store.saveBinding(result, Math.max(0, store.getBindGeneration()) + 1);
             return new Result(true, LocalizedText.get(R.string.bind_success));
         }
-        if (action == CloudServicePresenter.Action.ENABLE) {
-            CloudStatus result = client.setCloudStatus(true);
-            boolean success = result != null && result.getCode() == 0 && result.isEnabled();
-            return new Result(success, success ? LocalizedText.get(R.string.cloud_enabled)
+        if (action == CloudServicePresenter.Action.ENABLE || action == CloudServicePresenter.Action.DISABLE) {
+            boolean enabled = action == CloudServicePresenter.Action.ENABLE;
+            CloudStatus result = client.setCloudStatus(enabled);
+            if (client != SdkChannelManager.getInstance().getClient())
+                return new Result(false, LocalizedText.get(R.string.cloud_scope_changed));
+            boolean success = result != null && result.getCode() == 0 && result.isEnabled() == enabled;
+            return new Result(success, success ? LocalizedText.get(enabled
+                    ? R.string.cloud_enabled : R.string.cloud_disabled_success)
                     : failure(result == null ? null : result.getReason()));
         }
         CloudStatus current = client.getCloudStatus();

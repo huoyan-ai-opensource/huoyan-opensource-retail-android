@@ -2,7 +2,6 @@ package cc.huoyan.retail.settings;
 
 import android.os.Bundle;
 import android.annotation.SuppressLint;
-import android.content.res.Configuration;
 import android.text.Editable;
 import android.text.InputFilter;
 import android.text.TextWatcher;
@@ -105,23 +104,13 @@ public class ActivateCodeDialog extends DialogFragment {
     }
 
     /**
-     * 创建共享布局，按方向资源设置键盘尺寸并恢复未提交输入。
+     * 创建共享布局，统一键盘尺寸并恢复未提交输入。
      */
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater,
                              @Nullable ViewGroup container, @Nullable Bundle state) {
         View root = inflater.inflate(R.layout.dialog_activate_code, container, false);
-        if (isPortrait()) {
-            int sectionGap = getResources().getDimensionPixelSize(R.dimen.dp_8);
-            for (int id : new int[]{R.id.activationScroll, R.id.activationCodeField,
-                    R.id.activationKeyboard, R.id.activationKeyboardHintRow, R.id.activationActions}) {
-                View section = root.findViewById(id);
-                ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) section.getLayoutParams();
-                params.topMargin = sectionGap;
-                section.setLayoutParams(params);
-            }
-        }
         editText = root.findViewById(R.id.editText);
         segments = new TextView[]{root.findViewById(R.id.text1), root.findViewById(R.id.text2),
                 root.findViewById(R.id.text3), root.findViewById(R.id.text4)};
@@ -180,16 +169,22 @@ public class ActivateCodeDialog extends DialogFragment {
     }
 
     /**
-     * 以四行固定字符排列构建键盘；尺寸取当前方向资源，长按退格可连续删除。
+     * 以四行固定字符排列构建统一尺寸键盘，长按退格可连续删除。
      */
     @SuppressLint("ClickableViewAccessibility") // 返回 false，由 ImageButton 执行标准点击；这里只取消重复任务。
     private void buildKeyboard(LinearLayout keyboard, LayoutInflater inflater) {
         String[] rows = {"123456789", "QWERTYUP", "ASDFGHJKL", "ZXCVBNM"};
-        boolean portrait = isPortrait();
-        // 小数间距向下取整，避免九列累积舍入超过竖屏内容宽度。
-        int gap = (int) getResources().getDimension(portrait ? R.dimen.dp_2_5 : R.dimen.dp_4);
-        int width = getResources().getDimensionPixelSize(portrait ? R.dimen.dp_24 : R.dimen.dp_32);
-        int height = getResources().getDimensionPixelSize(portrait ? R.dimen.dp_24 : R.dimen.dp_26);
+        // 与收菜统一按键宽高；小数间距向下取整，避免九列累积舍入越界。
+        int gap = (int) getResources().getDimension(R.dimen.dp_4);
+        int normalWidth = getResources().getDimensionPixelSize(R.dimen.dp_32);
+        View decor = requireActivity().getWindow().getDecorView();
+        int hostWidth = decor.getWidth() > 0 ? decor.getWidth() : getResources().getDisplayMetrics().widthPixels;
+        int windowWidth = Math.max(1, Math.min(getResources().getDimensionPixelSize(R.dimen.dp_348),
+                hostWidth - getResources().getDimensionPixelSize(R.dimen.dp_16)));
+        int innerWidth = windowWidth - 2 * getResources().getDimensionPixelSize(R.dimen.dp_6);
+        // 窗口窄于标准弹窗时按九列收缩，退格仍占两列，不能越出面板。
+        int width = Math.min(normalWidth, Math.max(1, (innerWidth - 8 * gap) / 9));
+        int height = getResources().getDimensionPixelSize(R.dimen.dp_26);
         int rowGap = getResources().getDimensionPixelSize(R.dimen.dp_3);
         for (int i = 0; i < rows.length; i++) {
             LinearLayout row = new LinearLayout(requireContext());
@@ -252,13 +247,6 @@ public class ActivateCodeDialog extends DialogFragment {
     }
 
     /**
-     * 返回当前窗口是否使用竖屏键盘布局。
-     */
-    private boolean isPortrait() {
-        return getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT;
-    }
-
-    /**
      * 限制弹窗边界并隐藏系统输入法，矮窗口保留固定取消和激活按钮。
      */
     @Override
@@ -271,9 +259,13 @@ public class ActivateCodeDialog extends DialogFragment {
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
         View decor = requireActivity().getWindow().getDecorView();
         int inset = getResources().getDimensionPixelSize(R.dimen.dp_16);
-        int dialogWidth = getResources().getDimensionPixelSize(isPortrait() ? R.dimen.dp_248 : R.dimen.dp_348);
-        ((BoundedDialogLayout) requireView()).setMaxHeight(decor.getHeight() - inset);
-        window.setLayout(Math.min(dialogWidth, decor.getWidth() - inset), WindowManager.LayoutParams.WRAP_CONTENT);
+        int dialogWidth = getResources().getDimensionPixelSize(R.dimen.dp_348);
+        // 恢复的弹窗可能早于宿主首帧，零尺寸必须先取屏幕尺寸，避免负窗口宽度。
+        android.util.DisplayMetrics metrics = getResources().getDisplayMetrics();
+        int width = decor.getWidth() > 0 ? decor.getWidth() : metrics.widthPixels;
+        int height = decor.getHeight() > 0 ? decor.getHeight() : metrics.heightPixels;
+        ((BoundedDialogLayout) requireView()).setMaxHeight(height - inset);
+        window.setLayout(Math.max(1, Math.min(dialogWidth, width - inset)), WindowManager.LayoutParams.WRAP_CONTENT);
         editText.requestFocus();
     }
 

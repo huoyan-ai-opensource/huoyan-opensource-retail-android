@@ -14,6 +14,8 @@ import com.herohan.uvcapp.CameraHelper;
 import com.herohan.uvcapp.ICameraHelper;
 
 import cc.huoyan.retail.data.SPManager;
+import cc.huoyan.retail.R;
+import cc.huoyan.retail.common.LocalizedText;
 
 import com.serenegiant.usb.Size;
 import com.serenegiant.usb.UVCCamera;
@@ -252,7 +254,8 @@ public class CameraUsbManager {
         @Override
         public void onCancel(UsbDevice device) {
             cameraRestarting = false;
-            if (errorListener != null) errorListener.accept("USB 相机授权已取消");
+            if (errorListener != null)
+                errorListener.accept(LocalizedText.get(R.string.camera_usb_permission_cancelled));
         }
 
     };
@@ -299,7 +302,7 @@ public class CameraUsbManager {
                 mStateListener.onDetach(d);
                 String id = d.getDeviceId() + "_" + d.getVendorId() + "_" + d.getProductId();
                 if (id.equals(currentCameraId) && errorListener != null)
-                    errorListener.accept("USB 相机已断开");
+                    errorListener.accept(LocalizedText.get(R.string.camera_usb_disconnected));
             }
 
             /** 用户取消授权后停止在途标志。 */
@@ -314,7 +317,7 @@ public class CameraUsbManager {
                 if (token != sessionGeneration) return;
                 cameraRestarting = false;
                 if (errorListener != null)
-                    errorListener.accept("USB 相机打开失败：" + e.getMessage());
+                    errorListener.accept(LocalizedText.get(R.string.camera_usb_open_failed, e.getMessage()));
             }
         };
     }

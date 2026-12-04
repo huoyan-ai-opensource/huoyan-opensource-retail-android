@@ -8,6 +8,9 @@ import android.renderscript.RenderScript;
 import android.renderscript.ScriptIntrinsicYuvToRGB;
 import android.renderscript.Type;
 
+import cc.huoyan.retail.R;
+import cc.huoyan.retail.common.LocalizedText;
+
 import java.io.ByteArrayOutputStream;
 
 public class NV21ToBitmap {
@@ -32,7 +35,8 @@ public class NV21ToBitmap {
      * 转换 NV21，复用同尺寸的 RenderScript 资源，返回独立且由调用方回收的位图。
      */
     public synchronized Bitmap nv21ToBitmap(byte[] nv21, int width, int height) {
-        if (rs == null) throw new IllegalStateException("转换器已释放");
+        if (rs == null)
+            throw new IllegalStateException(LocalizedText.get(R.string.local_converter_released));
         if (inputAllocation == null || inputLength != nv21.length
                 || frameWidth != width || frameHeight != height) {
             releaseAllocations();

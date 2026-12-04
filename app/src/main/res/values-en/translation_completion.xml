@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="activation_models_loading">Loading models…</string>
+    <string name="activation_model_switching">Switching model…</string>
+    <string name="activation_working">Activating…</string>
+    <string name="activation_model_select">Select model</string>
+    <string name="activation_model_select_hint">Select the recognition model to use</string>
+    <string name="activation_model_switch_hint">Select the model to switch to</string>
+    <string name="activation_model_switched">Model switched</string>
+    <string name="activation_succeeded">Activation successful</string>
+    <string name="activation_failed_code">Operation failed (%1$d)</string>
+    <string name="activation_scan_invalid">The QR code does not contain valid activation details</string>
+    <string name="activation_read_code_failed">Could not read the activation code. Try again.</string>
+    <string name="activation_models_failed">Could not load models</string>
+    <string name="activation_models_failed_retry">Could not load models. Try again.</string>
+    <string name="activation_models_empty">No models available</string>
+    <string name="activation_models_incomplete">Incomplete model list. Try again.</string>
+    <string name="activation_result_unknown">The result is unknown. Check the current model before trying again.</string>
+    <string name="activation_connection_changed">The connection changed. Select the model again.</string>
+    <string name="sdk_request_not_sent">SDK disconnected. The request was not sent.</string>
+    <string name="sdk_goods_invalid">Invalid SDK product data</string>
+    <string name="sdk_binding_invalid">Only a complete successful binding response can be saved</string>
+    <string name="camera_back_name">Rear camera</string>
+    <string name="camera_front_name">Front camera</string>
+    <string name="camera_system_name">Built-in camera</string>
+    <string name="camera_permission_required">Allow camera access in Android Settings</string>
+    <string name="camera_native_unavailable">The selected built-in camera is unavailable</string>
+    <string name="camera_native_disconnected">The built-in camera disconnected</string>
+    <string name="camera_native_open_error">Could not open the built-in camera (%1$d)</string>
+    <string name="camera_native_timeout">The built-in camera timed out</string>
+    <string name="camera_native_open_failed">Could not open the built-in camera: %1$s</string>
+    <string name="camera_native_capture_failed">Could not capture a frame from the built-in camera: %1$s</string>
+    <string name="camera_native_preview_unsupported">The built-in camera does not support this preview configuration. Change the resolution.</string>
+    <string name="camera_native_session_failed">Could not create the built-in camera session: %1$s</string>
+    <string name="camera_native_frame_failed">Could not read the built-in camera image: %1$s</string>
+    <string name="camera_usb_permission_cancelled">USB camera permission was cancelled</string>
+    <string name="camera_usb_disconnected">USB camera disconnected</string>
+    <string name="camera_usb_open_failed">Could not open the USB camera: %1$s</string>
+    <string name="local_checkout_not_printable">This checkout cannot be printed</string>
+    <string name="local_camera_type_invalid">Unknown camera type</string>
+    <string name="local_yuv_bounds_invalid">YUV cropping requires even boundaries</string>
+    <string name="local_rotation_invalid">Only right-angle rotations are supported</string>
+    <string name="local_nv21_invalid">Invalid NV21 image size or data</string>
+    <string name="local_converter_released">The image converter has been released</string>
+    <string name="local_size_negative">Image dimensions cannot be negative</string>
+    <string name="local_options_mismatch">Option labels and values do not match</string>
+</resources>

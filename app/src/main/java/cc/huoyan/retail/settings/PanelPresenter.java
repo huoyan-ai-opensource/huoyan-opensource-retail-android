@@ -1,89 +1,59 @@
 package cc.huoyan.retail.settings;
 
-import cc.huoyan.sdk.client.model.*;
+import cc.huoyan.sdk.client.model.Capability;
+import cc.huoyan.sdk.client.model.CertInfo;
+import cc.huoyan.sdk.client.model.StatusSnapshot;
 
-import java.util.concurrent.*;
+import java.util.concurrent.Executor;
 
 /**
- * 授权页协调云开关与面板读取；激活会话由独立宿主管理。
+ * 授权面板只协调设备、SDK 版本与证书读取，云业务由已有云弹窗负责。
  */
 final class PanelPresenter {
     /**
-     * 授权页展示能力。
+     * 当前页面的加载和数据出口。
      */
     interface View {
         /**
-         * 根据可用值和忙碌状态回显云开关。
+         * 由页面统一等待框展示或关闭读取过程。
          */
-        void cloudChanged();
+        void panelLoading(boolean loading);
 
         /**
-         * 云请求失败，null 表示未收到回执。
-         */
-        void cloudFailed(CloudStatus response);
-
-        /**
-         * 刷新 SDK 状态、证书及版本信息。
+         * 展示本次独立读取的真实快照，失败项仍为未知。
          */
         void panelLoaded(StatusSnapshot status, CertInfo cert, Capability capability);
     }
 
     /**
-     * SDK 后台访问，异常处理与业务日志在适配器中完成。
+     * 不持有页面的 SDK 数据访问。
      */
     interface Data {
         /**
-         * 读取或修改云状态，写失败时同时读取实际状态。
-         */
-        CloudResult cloud(Boolean requested);
-
-        /**
-         * 查询面板状态、证书及能力信息。
+         * 各接口独立读取，保留已经成功的部分数据。
          */
         PanelResult panel();
     }
 
     /**
-     * 云操作回执和最终实际状态。
-     */
-    static final class CloudResult {
-        /**
-         * 原请求的回执，失败时仍用于错误提示。
-         */
-        final CloudStatus response;
-        /**
-         * 成功写回执或失败后查询到的实际状态。
-         */
-        final CloudStatus actual;
-
-        /**
-         * 固定一次请求的回执与最终状态。
-         */
-        CloudResult(CloudStatus response, CloudStatus actual) {
-            this.response = response;
-            this.actual = actual;
-        }
-    }
-
-    /**
-     * 面板的一次查询快照。
+     * 固定一次读取的结果，避免页面混用不同请求的数据。
      */
     static final class PanelResult {
         /**
-         * 模型就绪状态及设备信息。
+         * SDK 状态与证书有效性。
          */
         final StatusSnapshot status;
         /**
-         * 授权有效期与授权类型。
+         * 证书的时间、类型与 SDK 版本。
          */
         final CertInfo cert;
         /**
-         * 能力接口提供的 SDK 应用版本，不依赖证书可用性。
+         * 不依赖激活状态的 SDK 能力与版本。
          */
         final Capability capability;
 
         /**
-         * 固定状态、证书与能力查询结果。
+         * 保存一次后台读取结果。
          */
         PanelResult(StatusSnapshot status, CertInfo cert, Capability capability) {
             this.status = status;
@@ -93,40 +63,28 @@ final class PanelPresenter {
     }
 
     /**
-     * 当前页面，视图销毁时释放。
+     * 当前视图，销毁时清空。
      */
     private View view;
     /**
-     * 后台 SDK 查询队列。
+     * SDK 后台只读执行器。
      */
     private final Executor worker;
     /**
-     * 主线程状态提交器。
+     * 主线程交付边界。
      */
     private final Executor ui;
     /**
-     * SDK 数据适配。
+     * 无页面引用的数据源。
      */
     private final Data data;
     /**
-     * 当前云操作是否在途。
+     * 读取代次，迟到回执不能覆盖刷新或重建后的界面。
      */
-    private boolean cloudRunning;
-    /**
-     * 云状态未知时为 null，按钮不可修改。
-     */
-    private Boolean cloudEnabled;
-    /**
-     * 云请求代次，恢复页面后的重新查询会作废旧结果。
-     */
-    private int cloudGeneration;
-    /**
-     * 面板读取代次，最后一次请求覆盖前次请求。
-     */
-    private int panelGeneration;
+    private int generation;
 
     /**
-     * 注入后台队列、主线程与 SDK 访问。
+     * 注入页面、执行器与真实 SDK 读取端口。
      */
     PanelPresenter(View view, Executor worker, Executor ui, Data data) {
         this.view = view;
@@ -136,69 +94,35 @@ final class PanelPresenter {
     }
 
     /**
-     * 返回云请求是否在途，供控件禁用判断。
-     */
-    boolean cloudRunning() {
-        return cloudRunning;
-    }
-
-    /**
-     * 返回实际云开关值，未知为 null。
-     */
-    Boolean cloudEnabled() {
-        return cloudEnabled;
-    }
-
-    /**
-     * 恢复页面时强制查询真实状态，作废此前的云请求回写。
-     */
-    void resume() {
-        cloudRunning = false;
-        cloud(null);
-    }
-
-    /**
-     * 提交云查询或已经确认的开关修改，保持单请求互斥。
-     */
-    void cloud(Boolean requested) {
-        if (view == null || cloudRunning) return;
-        cloudRunning = true;
-        int request = ++cloudGeneration;
-        view.cloudChanged();
-        worker.execute(() -> {
-            CloudResult result = data.cloud(requested);
-            ui.execute(() -> {
-                if (view == null || request != cloudGeneration) return;
-                cloudEnabled = result.actual != null && result.actual.getCode() == 0 ? result.actual.isEnabled() : null;
-                cloudRunning = false;
-                view.cloudChanged();
-                if (result.response == null || result.response.getCode() != 0)
-                    view.cloudFailed(result.response);
-            });
-        });
-    }
-
-    /**
-     * 查询授权面板，销毁或后发请求使旧结果失效。
+     * 查询最新授权信息，刷新请求使上一请求的交付失效。
      */
     void refresh() {
         if (view == null) return;
-        int request = ++panelGeneration;
+        int request = ++generation;
+        view.panelLoading(true);
         worker.execute(() -> {
-            PanelResult result = data.panel();
+            PanelResult result;
+            try {
+                result = data.panel();
+            } catch (RuntimeException error) {
+                result = null;
+            }
+            PanelResult snapshot = result;
             ui.execute(() -> {
-                if (view != null && request == panelGeneration)
-                    view.panelLoaded(result.status, result.cert, result.capability);
+                if (view == null || request != generation) return;
+                view.panelLoading(false);
+                view.panelLoaded(snapshot == null ? null : snapshot.status,
+                        snapshot == null ? null : snapshot.cert,
+                        snapshot == null ? null : snapshot.capability);
             });
         });
     }
 
     /**
-     * 断开视图，迟到查询不能访问旧页面。
+     * 释放页面并丢弃所有在途只读回执。
      */
     void detach() {
         view = null;
-        ++cloudGeneration;
-        ++panelGeneration;
+        ++generation;
     }
 }

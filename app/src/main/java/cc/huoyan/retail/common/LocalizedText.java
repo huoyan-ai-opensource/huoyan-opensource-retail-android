@@ -27,4 +27,17 @@ public final class LocalizedText {
     public static String unit(Context context, int localUnit) {
         return context.getString(localUnit == 5 ? R.string.display_unit_count : R.string.display_unit_weight);
     }
+
+    /**
+     * 仅翻译本机业务边界的已知固定原因，保留远端回执、错误码及用户业务名称。
+     */
+    public static String message(Context context, String original) {
+        if (original == null || !LocalePreferenceUtil.CODE_EN.equals(
+                LocalePreferenceUtil.getCurrentLocale(context).getLanguage())) return original;
+        String[] sources = context.getResources().getStringArray(R.array.retail_local_message_sources);
+        String[] values = context.getResources().getStringArray(R.array.retail_local_message_values);
+        for (int index = 0; index < Math.min(sources.length, values.length); index++)
+            if (sources[index].equals(original)) return values[index];
+        return original;
+    }
 }

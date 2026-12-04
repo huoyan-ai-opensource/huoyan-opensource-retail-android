@@ -1,5 +1,7 @@
 package cc.huoyan.retail.settings;
 
+import cc.huoyan.retail.R;
+import cc.huoyan.retail.common.LocalizedText;
 import cc.huoyan.retail.data.SPManager;
 import cc.huoyan.retail.sdk.SdkChannelManager;
 import cc.huoyan.sdk.client.HuoyanSdkClient;
@@ -29,7 +31,7 @@ final class ModelActivationSource implements ModelActivationPresenter.Data {
             code = cert != null && cert.getCode() == 0 ? cert.getActivationSerial() : null;
         }
         if (client != SdkChannelManager.getInstance().getClient())
-            result = new LicenseModels(-1, "连接已变更，请重新选择模型", null);
+            result = new LicenseModels(-1, LocalizedText.get(R.string.activation_connection_changed), null);
         return new ModelActivationPresenter.Options(code, result);
     }
 
@@ -39,7 +41,7 @@ final class ModelActivationSource implements ModelActivationPresenter.Data {
     @Override
     public BaseResult activate(String code, String modelCode) {
         if (client == null || client != SdkChannelManager.getInstance().getClient())
-            return new BaseResult(HuoyanSdkClient.NOT_EXECUTED, "连接已变更，请重新选择模型");
+            return new BaseResult(HuoyanSdkClient.NOT_EXECUTED, LocalizedText.get(R.string.activation_connection_changed));
         return SdkOperations.activate(client, code, modelCode);
     }
 

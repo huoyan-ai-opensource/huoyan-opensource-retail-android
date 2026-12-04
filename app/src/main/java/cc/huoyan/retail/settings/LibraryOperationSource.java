@@ -3,6 +3,8 @@ package cc.huoyan.retail.settings;
 import android.util.Log;
 
 import cc.huoyan.retail.BuildConfig;
+import cc.huoyan.retail.R;
+import cc.huoyan.retail.common.LocalizedText;
 import cc.huoyan.retail.diagnostics.Logger;
 import cc.huoyan.retail.sdk.SdkChannelManager;
 import cc.huoyan.sdk.client.HuoyanSdkClient;
@@ -21,7 +23,7 @@ final class LibraryOperationSource {
             HuoyanSdkClient bridge = SdkChannelManager.getInstance().getClient();
             result = bridge.isConnected()
                     ? (restore ? bridge.restoreRecognitionData() : bridge.backupRecognitionData())
-                    : new BaseResult(HuoyanSdkClient.LOCAL_DISCONNECTED, "SDK 未连接，请求未发送");
+                    : new BaseResult(HuoyanSdkClient.LOCAL_DISCONNECTED, LocalizedText.get(R.string.sdk_request_not_sent));
         } catch (Exception e) {
             Logger.logError("GoodsFragment", e);
             result = new BaseResult(HuoyanSdkClient.RESULT_UNKNOWN, e.getMessage());

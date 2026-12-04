@@ -50,7 +50,7 @@
     <string name="checkout_new_password">New password</string>
     <string name="checkout_confirm_password">Confirm password</string>
     <string name="checkout_save_password">Save password</string>
-    <string name="checkout_password_verify_title">Return home</string>
+    <string name="checkout_password_verify_title">Home</string>
     <string name="checkout_password_verify_hint">Enter the numeric password set on this device</string>
     <string name="checkout_local_password">Local password</string>
     <string name="checkout_verify_exit">Verify and return</string>
@@ -58,8 +58,8 @@
     <string name="checkout_exit_guard_title">Recognition exit protection</string>
     <string name="checkout_exit_guard_hint">When disabled, tap the version three times to return home. When enabled, the local password is required.</string>
     <string name="checkout_close">Close</string>
-    <string name="checkout_sdk_connection">Connection</string>
-    <string name="checkout_sdk_authorization">Authorization</string>
+    <string name="checkout_sdk_connection">Connection type</string>
+    <string name="checkout_sdk_authorization">Device license</string>
     <string name="checkout_sdk_initialization">Initialization / model</string>
     <string name="checkout_sdk_checked_at">Last checked</string>
     <string name="checkout_sdk_errors">Error details</string>

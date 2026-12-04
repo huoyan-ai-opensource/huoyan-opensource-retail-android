@@ -1,48 +1,55 @@
 package cc.huoyan.retail.settings;
 
 import cc.huoyan.retail.testing.QueuedExecutor;
-import cc.huoyan.sdk.client.model.*;
-
-import java.util.concurrent.*;
+import cc.huoyan.sdk.client.model.Capability;
+import cc.huoyan.sdk.client.model.CertInfo;
+import cc.huoyan.sdk.client.model.StatusSnapshot;
 
 import org.junit.Test;
 
 import static org.junit.Assert.*;
 
+/**
+ * 授权面板只读任务的部分结果、刷新代次及等待状态回归。
+ */
 public class PanelPresenterTest {
-    static class Screen implements PanelPresenter.View {
-        int failures, completions, changes;
-        BaseResult result;
+    /**
+     * 不依赖 Android 的展示出口。
+     */
+    private static final class Screen implements PanelPresenter.View {
+        /**
+         * 当前是否等待。
+         */
+        boolean loading;
+        /**
+         * 已交付快照数量。
+         */
+        int completions;
+        /**
+         * 独立能力版本回执。
+         */
         Capability capability;
 
-        public void cloudChanged() {
-            changes++;
+        /**
+         * 记录等待状态。
+         */
+        @Override
+        public void panelLoading(boolean busy) {
+            loading = busy;
         }
 
-        public void cloudFailed(CloudStatus response) {
-            failures++;
-        }
-
+        /**
+         * 即使没有证书也保留能力版本。
+         */
+        @Override
         public void panelLoaded(StatusSnapshot status, CertInfo cert, Capability capability) {
+            completions++;
             this.capability = capability;
         }
     }
 
-    static class Data implements PanelPresenter.Data {
-        boolean connected;
-        int activations;
-
-        public PanelPresenter.CloudResult cloud(Boolean requested) {
-            return new PanelPresenter.CloudResult(new CloudStatus(-1, "denied", false), new CloudStatus(0, null, true));
-        }
-
-        public PanelPresenter.PanelResult panel() {
-            return new PanelPresenter.PanelResult(null, null, null);
-        }
-    }
-
     /**
-     * 无证书时仍把独立的能力版本交给页面；销毁后不回写旧结果。
+     * 证书不可用时仍交付独立版本；销毁后不能回写旧页面。
      */
     @Test
     public void panelForwardsCapabilityWithoutCertificate() {
@@ -50,52 +57,62 @@ public class PanelPresenterTest {
         Screen view = new Screen();
         Capability capability = new Capability(0, null, 2, false, false, false,
                 false, false, false, "2.0.0", 7);
-        Data data = new Data() {
-            public PanelPresenter.PanelResult panel() {
-                return new PanelPresenter.PanelResult(null, null, capability);
-            }
-        };
         PanelPresenter presenter = new PanelPresenter(view, worker, ui,
-                data);
-        try {
-            presenter.refresh();
-            worker.next();
-            ui.next();
-            assertSame(capability, view.capability);
-            assertEquals("2.0.0", cc.huoyan.retail.sdk.SdkVersionDisplay.name(view.capability));
-            view.capability = null;
-            presenter.refresh();
-            worker.next();
-            presenter.detach();
-            ui.next();
-            assertNull(view.capability);
-        } finally {
-            presenter.detach();
-        }
+                () -> new PanelPresenter.PanelResult(null, null, capability));
+        presenter.refresh();
+        assertTrue(view.loading);
+        worker.next();
+        ui.next();
+        assertFalse(view.loading);
+        assertSame(capability, view.capability);
+        presenter.refresh();
+        worker.next();
+        presenter.detach();
+        ui.next();
+        assertEquals(1, view.completions);
     }
 
+    /**
+     * 查询异常也结束等待并交付未知快照，页面可再次刷新。
+     */
     @Test
-    public void cloudFailureUsesActualStateAndOldResultsCannotOverrideResume() {
+    public void failureEndsLoadingAndAllowsRetry() {
         QueuedExecutor worker = new QueuedExecutor(), ui = new QueuedExecutor();
-        Screen v = new Screen();
-        Data data = new Data();
-        PanelPresenter p = new PanelPresenter(v, worker, ui, data);
-        try {
-            p.cloud(false);
-            p.cloud(true);
-            assertEquals(1, worker.pending());
-            worker.next();
-            p.resume();
-            ui.drain();
-            assertNull(p.cloudEnabled());
-            assertEquals(0, v.failures);
-            worker.next();
-            ui.drain();
-            assertEquals(Boolean.TRUE, p.cloudEnabled());
-            assertFalse(p.cloudRunning());
-            assertEquals(1, v.failures);
-        } finally {
-            p.detach();
-        }
+        Screen view = new Screen();
+        int[] calls = {0};
+        PanelPresenter presenter = new PanelPresenter(view, worker, ui, () -> {
+            if (calls[0]++ == 0) throw new IllegalStateException("offline");
+            return new PanelPresenter.PanelResult(null, null, null);
+        });
+        presenter.refresh();
+        worker.next();
+        ui.next();
+        assertFalse(view.loading);
+        assertEquals(1, view.completions);
+        presenter.refresh();
+        worker.next();
+        ui.next();
+        assertEquals(2, view.completions);
+    }
+
+    /**
+     * 后发刷新作废前次回执，旧任务不能提前关闭当前等待。
+     */
+    @Test
+    public void staleReadCannotFinishNewerRefresh() {
+        QueuedExecutor worker = new QueuedExecutor(), ui = new QueuedExecutor();
+        Screen view = new Screen();
+        PanelPresenter presenter = new PanelPresenter(view, worker, ui,
+                () -> new PanelPresenter.PanelResult(null, null, null));
+        presenter.refresh();
+        worker.next();
+        presenter.refresh();
+        ui.next();
+        assertTrue(view.loading);
+        assertEquals(0, view.completions);
+        worker.next();
+        ui.next();
+        assertFalse(view.loading);
+        assertEquals(1, view.completions);
     }
 }

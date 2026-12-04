@@ -169,7 +169,7 @@ public final class SdkGoodsSource {
                 throw new IllegalStateException(text.apply(R.string.cloud_sync_incomplete));
             expectedTotal = result.getTotal();
             for (Goods record : result.getRecords()) {
-                GoodsEntity item = fromSdk(record);
+                GoodsEntity item = fromSdk(record, text);
                 if (!ids.add(item.getGoodsId()))
                     throw new IllegalStateException(text.apply(R.string.cloud_sync_incomplete));
                 if (plu == null || plu.equals(item.getPlu())) rows.add(item);
@@ -196,12 +196,12 @@ public final class SdkGoodsSource {
     /**
      * 校验 SDK 商品可用于当前计价链路，保留 long 分金额与远端身份。
      */
-    static GoodsEntity fromSdk(Goods goods) {
+    static GoodsEntity fromSdk(Goods goods, IntFunction<String> text) {
         if (goods == null || blank(goods.getGoodsId()) || !goods.getGoodsId().matches("[0-9]+")
                 || !StudyFiles.isValidPlu(goods.getPlu()) || blank(goods.getName()) || goods.getPrice() < 0
                 || goods.getIsDeleted() != 0 || (goods.getSaleMode() != SaleModeMapper.SALE_MODE_COUNT
                 && goods.getSaleMode() != SaleModeMapper.SALE_MODE_WEIGHT))
-            throw new IllegalStateException("SDK 商品数据无效");
+            throw new IllegalStateException(text.apply(R.string.sdk_goods_invalid));
         GoodsEntity item = new GoodsEntity();
         item.setGoodsId(goods.getGoodsId());
         item.setPlu(goods.getPlu());

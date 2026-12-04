@@ -22,27 +22,6 @@ final class PanelSdkSource implements PanelPresenter.Data {
     private static final String LOG_TAG = "PanelFragment";
 
     /**
-     * 写入失败后读取真实开关，避免 UI 停在乐观值。
-     */
-    @Override
-    public PanelPresenter.CloudResult cloud(Boolean requested) {
-        CloudStatus result;
-        CloudStatus actual = null;
-        try {
-            HuoyanSdkClient bridge = SdkChannelManager.getInstance().getClient();
-            result = requested == null ? bridge.getCloudStatus() : bridge.setCloudStatus(requested);
-            if (requested != null && (result == null || result.getCode() != 0)) {
-                actual = bridge.getCloudStatus();
-            }
-        } catch (Exception e) {
-            Logger.logError(LOG_TAG, e);
-            result = new CloudStatus(-1, e.getMessage(), false);
-        }
-        CloudStatus snapshot = result != null && result.getCode() == 0 ? result : actual;
-        return new PanelPresenter.CloudResult(result, snapshot);
-    }
-
-    /**
      * 查询当前通道面板状态。
      */
     @Override
@@ -74,6 +53,9 @@ final class PanelSdkSource implements PanelPresenter.Data {
                     + (status != null ? status.getCode() : "na")
                     + " cert=" + (certInfo != null ? certInfo.getCode() : "na"));
         }
+        // 先确认客户端身份，再更新设备资料，旧通道不能写入当前设备号。
+        if (client != SdkChannelManager.getInstance().getClient())
+            return new PanelPresenter.PanelResult(null, null, null);
         if (status != null && status.getCode() == 0 && !TextUtils.isEmpty(status.getDeviceId())) {
             try {
                 SPManager.getInstance().putLong(SP_DEVICES_ID, Long.parseLong(status.getDeviceId()));

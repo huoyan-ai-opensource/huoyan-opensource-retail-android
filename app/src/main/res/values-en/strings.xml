@@ -1,14 +1,14 @@
 <resources>
     <string name="apk_install_confirm">Download and install %1$s?</string>
-    <string name="apk_name_sdk">fieryeyes SDK</string>
-    <string name="apk_name_client">fieryeyes client</string>
+    <string name="apk_name_sdk">FireEyes SDK</string>
+    <string name="apk_name_client">FireEyes Recognition Client</string>
     <string name="apk_install_title">Install %1$s</string>
     <string name="apk_install_downloading">Downloading %1$s…</string>
     <string name="apk_install_pending">The %1$s download is ready to install.</string>
     <string name="apk_install_download_failed">Could not download %1$s. Check your connection and available storage, then try again.</string>
     <string name="apk_install_permission_required">Installation permission was not granted. Allow this app to install unknown apps, then try again.</string>
 
-    <string name="sdk_install_missing">The fieryeyes SDK app is not installed. It is required for product recognition and learning. Download and install it now?</string>
+    <string name="sdk_install_missing">The FireEyes SDK app is not installed. It is required for product recognition and learning. Download and install it now?</string>
     <string name="sdk_install_download">Download and install</string>
     <string name="sdk_install_later">Later</string>
     <string name="sdk_install_continue">Continue installation</string>
@@ -17,7 +17,7 @@
     <!-- Recognition status label (MainActivity recognitionText) -->
     <string name="status_wait_weighing">Waiting for weighing</string>
     <string name="status_sdk_connected">Connected to SDK</string>
-    <string name="status_sdk_disconnected">Not connected to SDK</string>
+    <string name="status_sdk_disconnected">Not connected to the SDK</string>
     <string name="status_recognition_stable">Recognition stable</string>
     <string name="status_recognition_timeout_continuing">Recognition timed out, retrying</string>
     <string name="status_scale_connect_timeout">Scale connection timeout</string>
@@ -36,7 +36,7 @@
 
     <!-- Toast messages -->
     <string name="toast_print_done">Receipt data sent. Please check the printout.</string>
-    <string name="toast_print_failed">Print failed: %1$s</string>
+    <string name="toast_print_failed">Receipt printing failed: %1$s</string>
     <string name="toast_recognition_or_weight_unstable">Recognition or weight not stable</string>
     <string name="toast_goods_removed_please_reweigh">Item removed — please re-weigh and re-recognize</string>
     <string name="toast_select_modify_box_first">Select a recognition box to modify first</string>
@@ -54,7 +54,7 @@
     <string name="button_modify_goods_initial">Modify Items (0)</string>
     <string name="button_print_ticket">Print Receipt</string>
     <string name="button_price_conflict">Price Mismatch</string>
-    <string name="button_retry_recognition">Re-recognize</string>
+    <string name="button_retry_recognition">Recognize again</string>
     <string name="button_cancel">Cancel</string>
     <string name="title_recognize_result">Recognition Results</string>
     <string name="text_empty_panel">No sellable items</string>
@@ -72,28 +72,28 @@
     <string name="text_unavailable">N/A</string>
     <string name="text_stable">Stable</string>
     <string name="text_unstable">Unstable</string>
-    <string name="button_save_config">Save Settings</string>
+    <string name="button_save_config">Save settings</string>
     <string name="button_close_test">Stop test</string>
     <string name="dialog_title_hint">Notice</string>
 
     <!-- 设置页通用标题 -->
     <string name="settings_tab_panel">Control Panel</string>
-    <string name="settings_tab_print">Print Settings</string>
+    <string name="settings_tab_print">Printer settings</string>
 
     <!-- CameraFragment / fragment_camera.xml -->
-    <string name="settings_camera_title">Camera Settings</string>
+    <string name="settings_camera_title">Camera settings</string>
     <string name="settings_camera_select">Select camera</string>
     <string name="settings_camera_select_hint">Camera used for recognition</string>
     <string name="settings_camera_resolution_label">Resolution</string>
     <string name="settings_camera_resolution_pick">Select resolution</string>
     <string name="settings_camera_resolution_hint">Lowest resolution supported by the camera</string>
-    <string name="settings_camera_mirror">Image rotation</string>
+    <string name="settings_camera_mirror">Mirror image</string>
     <string name="settings_camera_mirror_hint">Set the rotation angle</string>
     <string name="settings_camera_preview">Camera preview</string>
     <string name="settings_camera_preview_hint">Open the preview to test the configuration</string>
 
     <!-- AclasScaleSettingsFragment / fragment_aclas_scale_settings.xml -->
-    <string name="settings_scale_title">Scale Settings</string>
+    <string name="settings_scale_title">Scale settings</string>
     <string name="settings_scale_brand">Scale brand</string>
     <string name="settings_scale_brand_aclas">Aclas scale</string>
     <string name="settings_scale_select_port">Select serial port</string>
@@ -129,8 +129,8 @@
     <string name="panel_basic_info">Basic Information</string>
     <string name="panel_client_version">Client version</string>
     <string name="panel_sdk_version">SDK version</string>
-    <string name="panel_hardware_serial">Hardware serial</string>
-    <string name="panel_cloud_service">Cloud service</string>
+    <string name="panel_hardware_serial">Hardware serial number</string>
+    <string name="panel_cloud_service">Cloud services</string>
     <string name="panel_activation_info">Activation Info</string>
     <string name="panel_activation_status">Activation status</string>
     <string name="panel_activation_status_active">Activated</string>
@@ -153,7 +153,7 @@
     <string name="toast_save_success">Saved successfully</string>
 
     <!-- SystemFragment / fragment_system.xml -->
-    <string name="settings_system_recognition">Recognition</string>
+    <string name="settings_system_recognition">Recognition settings</string>
     <string name="settings_system_shop">Shop</string>
     <string name="settings_system_other">Other</string>
     <string name="settings_system_iou">IoU</string>
@@ -167,15 +167,15 @@
     <string name="toast_sdk_channel_saved">SDK channel switched to %1$s</string>
     <string name="settings_system_weighing_module">Weighing module</string>
     <string name="settings_system_print_module">Print module</string>
-    <string name="settings_system_shop_phone">Contact phone</string>
+    <string name="settings_system_shop_phone">Phone number</string>
     <string name="settings_system_shop_phone_hint">Contact phone printed on receipts</string>
     <string name="settings_system_shop_phone_input_hint">Enter the shop contact phone</string>
     <string name="settings_system_shop_name">Shop name</string>
     <string name="settings_system_shop_name_hint">Shop name shown on the main screen and receipts</string>
     <string name="settings_system_shop_name_input_hint">Enter the shop name</string>
-    <string name="settings_system_shop_address">Shop address</string>
+    <string name="settings_system_shop_address">Store address</string>
     <string name="settings_system_shop_address_hint">Shop address printed on receipts</string>
-    <string name="settings_system_shop_address_input_hint">Enter the shop address</string>
+    <string name="settings_system_shop_address_input_hint">Enter the store address</string>
     <string name="settings_system_shop_login">Shop login</string>
     <string name="settings_system_printer_type">Printer type</string>
     <string name="settings_system_printer_type_pick">Select type</string>
@@ -200,7 +200,7 @@
 
     <string name="default_shop_address_value">Shop address</string>
 
-    <string name="button_ok">OK</string>
+    <string name="button_ok">Confirm</string>
     <string name="button_close">Close</string>
     <string name="button_confirm">Confirm</string>
     <string name="button_back">Exit</string>
@@ -217,8 +217,8 @@
     <string name="adapter_goods_sample_name">Croissant Croissant Croissant Croissant Croissant Croissant</string>
     <string name="activate_code_hint">Enter your activation code</string>
     <string name="activate_code_desc">The activation code is a 16-character alphanumeric serial</string>
-    <string name="activate_scan_code">Scan to Activate</string>
-    <string name="goods_add_title">Add Product</string>
+    <string name="activate_scan_code">Scan to activate</string>
+    <string name="goods_add_title">Add product</string>
     <string name="goods_plu_hint">Enter PLU</string>
     <string name="goods_name_hint">Enter product name</string>
     <string name="goods_price_hint">Enter unit price</string>
@@ -269,7 +269,7 @@
 
     <string name="dialog_title_modify_count">Modify Quantity</string>
     <string name="dialog_title_modify_weight">Modify Weight</string>
-    <string name="scan_qrcode_activate_hint">Position the activation code in front of the camera to scan</string>
+    <string name="scan_qrcode_activate_hint">Position the activation code in front of the camera to scan.</string>
     <string name="scale_error_no_ports">No scale serial port found</string>
     <string name="scale_error_port_unavailable">The configured port is unavailable. Refresh and reselect it in Scale Settings</string>
     <string name="scale_error_no_port_configured">No scale port configured. Select one in Scale Settings</string>
@@ -288,7 +288,7 @@
     <string name="printer_error_no_sale_result">No sale result to print</string>
     <string name="printer_error_barcode_failed">Failed to generate receipt barcode</string>
     <string name="printer_error_status_query_failed">Printer status query failed: %1$d</string>
-    <string name="panel_cloud_enable_confirm">Cloud service will manage products and cannot be disabled once enabled. Enable it?</string>
+    <string name="panel_cloud_enable_confirm">Cloud service will manage products. Enable it?</string>
     <string name="panel_cloud_failed">Cloud service operation failed: %1$s</string>
     <string name="library_backup">Back Up Library</string>
     <string name="library_restore">Restore Library</string>
@@ -315,7 +315,7 @@
     <string name="ws_address_hint">SDK IP address</string>
     <string name="ws_address_help">Enter the SDK device IP, e.g. 192.168.1.100, or select a search result.</string>
     <string name="ws_test">Test connection</string>
-    <string name="ws_discover">Search LAN</string>
+    <string name="ws_discover">Find LAN devices</string>
     <string name="ws_invalid">Enter a valid IP address, e.g. 192.168.1.100</string>
     <string name="ws_saved">LAN address saved</string>
     <string name="ws_scanning">Searching the LAN (up to 20 seconds)…</string>
@@ -346,13 +346,13 @@
     <string name="receipt_price">Price: $%1$s/kg</string>
     <string name="receipt_total">Total: $%1$s</string>
     <string name="receipt_item_header">PLU / Product</string>
-    <string name="receipt_quantity">Qty</string>
+    <string name="receipt_quantity">Quantity</string>
     <string name="receipt_pieces">%1$d pcs</string>
     <string name="receipt_summary">Products: %1$d  Items: %2$d</string>
     <string name="receipt_thanks">Thank you</string>
     <string name="goods_unnamed">Unnamed product</string>
     <string name="status_sdk_initializing">SDK initializing</string>
-    <string name="status_sdk_model_preparing">Preparing model</string>
+    <string name="status_sdk_model_preparing">Preparing models</string>
     <string name="status_sdk_model_not_ready">Model not ready</string>
     <string name="status_sdk_key_rotation_pending">Key rotation awaiting approval</string>
     <string name="status_sdk_key_rotation_rejected">Key rotation rejected</string>
@@ -402,7 +402,7 @@
     <string name="toast_recognition_result_deleted">Recognition result deleted</string>
     <string name="settings_camera_type">Camera type</string>
     <string name="camera_type_uvc">USB camera</string>
-    <string name="camera_type_native">Native camera</string>
+    <string name="camera_type_native">Built-in camera</string>
     <string name="printer_escpos">ESC/POS receipt (USB)</string>
     <string name="printer_usb_permission_timeout">USB permission timed out. Retry and allow printer access.</string>
     <string name="printer_usb_permission_denied">USB printer access was not granted. Retry and allow access.</string>
@@ -426,9 +426,9 @@
     <string name="sdk_permission_overlay">Open overlay settings</string>
     <string name="sdk_permission_install">Open app installation settings</string>
     <string name="sdk_permission_return">Return to app</string>
-    <string name="sdk_permission_steps">Allow the Object SDK (cc.huoyan) to display over other apps and install unknown apps. If a list opens, select the Object SDK. Both permissions are also under Apps → Special app access in Android Settings.</string>
-    <string name="sdk_permission_overlay_only">Allow the Object SDK (cc.huoyan) to display over other apps. If a list opens, select the Object SDK.</string>
-    <string name="sdk_permission_remote">The SDK runs on another device. On that device, open Android Settings and allow the Object SDK (cc.huoyan) to display over other apps and install unknown apps.</string>
-    <string name="sdk_permission_not_installed">Install the Object SDK from System Maintenance before setting its permissions.</string>
-    <string name="sdk_permission_open_failed">Permission settings could not be opened. Open Android Settings and go to Apps → Special app access to grant permissions to the Object SDK.</string>
+    <string name="sdk_permission_steps">Allow FireEyes SDK to display over other apps and install unknown apps. If a list opens, select FireEyes SDK. Both permissions are also under Apps → Special app access in Android Settings.</string>
+    <string name="sdk_permission_overlay_only">Allow FireEyes SDK to display over other apps. If a list opens, select FireEyes SDK.</string>
+    <string name="sdk_permission_remote">The SDK runs on another device. On that device, open Android Settings and allow FireEyes SDK to display over other apps and install unknown apps.</string>
+    <string name="sdk_permission_not_installed">Install FireEyes SDK from System maintenance before setting its permissions.</string>
+    <string name="sdk_permission_open_failed">Permission settings could not be opened. Open Android Settings and go to Apps → Special app access to grant permissions to FireEyes SDK.</string>
 </resources>

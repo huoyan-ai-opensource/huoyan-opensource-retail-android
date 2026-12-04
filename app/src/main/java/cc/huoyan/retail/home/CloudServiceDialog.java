@@ -45,21 +45,27 @@ public final class CloudServiceDialog extends DialogFragment implements CloudSer
         presenter = new ViewModelProvider(requireActivity()).get(CloudServiceModel.class).presenter;
         content.findViewById(R.id.close).setOnClickListener(v -> dismiss());
         content.findViewById(R.id.cloudLogin).setOnClickListener(v -> login());
-        content.findViewById(R.id.cloudEnable).setOnClickListener(v -> DialogUtil.showAlertDialog(getChildFragmentManager(),
-                getString(R.string.cloud_title), getString(R.string.panel_cloud_enable_confirm),
-                getString(R.string.button_confirm), getString(R.string.button_cancel),
-                new AlertConfirmDialogListener() {
-                    /** 用户确认后才提交开启操作。 */
-                    @Override
-                    public void onConfirm() {
-                        presenter.run(CloudServicePresenter.Action.ENABLE, null);
-                    }
+        content.findViewById(R.id.cloudEnable).setOnClickListener(v -> {
+            if (Boolean.TRUE.equals(presenter.enabled)) {
+                presenter.run(CloudServicePresenter.Action.DISABLE, null);
+                return;
+            }
+            DialogUtil.showAlertDialog(getChildFragmentManager(),
+                    getString(R.string.cloud_title), getString(R.string.panel_cloud_enable_confirm),
+                    getString(R.string.button_confirm), getString(R.string.button_cancel),
+                    new AlertConfirmDialogListener() {
+                        /** 用户确认后才提交开启操作。 */
+                        @Override
+                        public void onConfirm() {
+                            presenter.run(CloudServicePresenter.Action.ENABLE, null);
+                        }
 
-                    /** 取消时保留当前云状态。 */
-                    @Override
-                    public void onCancel() {
-                    }
-                }));
+                        /** 取消时保留当前云状态。 */
+                        @Override
+                        public void onCancel() {
+                        }
+                    });
+        });
         content.findViewById(R.id.cloudRefresh).setOnClickListener(v -> presenter.refresh());
         content.findViewById(R.id.cloudSyncGoods).setOnClickListener(v -> {
             if (checkSyncBinding()) presenter.run(CloudServicePresenter.Action.GOODS, null);
@@ -127,7 +133,10 @@ public final class CloudServiceDialog extends DialogFragment implements CloudSer
         SPManager store = SPManager.getInstance();
         boolean bound = store.hasBoundShop();
         content.findViewById(R.id.cloudMarketing).setVisibility(bound ? View.GONE : View.VISIBLE);
-        content.findViewById(R.id.cloudAccount).setVisibility(bound ? View.VISIBLE : View.GONE);
+        // 即使本机绑定资料缺失，已开启的真实云服务仍保留关闭入口。
+        content.findViewById(R.id.cloudAccount).setVisibility(bound || Boolean.TRUE.equals(presenter.enabled)
+                ? View.VISIBLE : View.GONE);
+        content.findViewById(R.id.cloudShopCard).setVisibility(bound ? View.VISIBLE : View.GONE);
         ((TextView) content.findViewById(R.id.cloudShopInfo)).setText(localShopValue(
                 SPManager.SP_SHOP_NAME, R.string.default_shop_name));
         ((TextView) content.findViewById(R.id.cloudShopAddress)).setText(getString(R.string.cloud_shop_address,
@@ -136,9 +145,12 @@ public final class CloudServiceDialog extends DialogFragment implements CloudSer
                 localShopValue(SPManager.SP_SHOP_PHONE, R.string.cloud_not_filled)));
         ((TextView) content.findViewById(R.id.cloudState)).setText(presenter.enabled == null
                 ? R.string.cloud_state_retry : presenter.enabled ? R.string.cloud_enabled : R.string.cloud_disabled);
-        content.findViewById(R.id.cloudEnable).setVisibility(Boolean.FALSE.equals(presenter.enabled) ? View.VISIBLE : View.GONE);
+        TextView cloudToggle = content.findViewById(R.id.cloudEnable);
+        cloudToggle.setVisibility(presenter.enabled != null ? View.VISIBLE : View.GONE);
+        cloudToggle.setText(Boolean.TRUE.equals(presenter.enabled) ? R.string.cloud_disable : R.string.cloud_enable);
         content.findViewById(R.id.cloudRefresh).setVisibility(presenter.enabled == null ? View.VISIBLE : View.GONE);
-        content.findViewById(R.id.cloudSyncActions).setVisibility(Boolean.TRUE.equals(presenter.enabled) ? View.VISIBLE : View.GONE);
+        content.findViewById(R.id.cloudSyncActions).setVisibility(bound && Boolean.TRUE.equals(presenter.enabled)
+                ? View.VISIBLE : View.GONE);
         TextView hint = content.findViewById(R.id.cloudSyncHint);
         hint.setText(Boolean.TRUE.equals(presenter.enabled) ? R.string.cloud_sync_hint : R.string.cloud_enable_hint);
         hint.setVisibility(presenter.enabled == null ? View.GONE : View.VISIBLE);
@@ -219,7 +231,7 @@ public final class CloudServiceDialog extends DialogFragment implements CloudSer
         View decor = requireActivity().getWindow().getDecorView();
         boolean compact = getResources().getConfiguration().orientation
                 == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-                && content.findViewById(R.id.cloudAccount).getVisibility() == View.VISIBLE;
+                && content.findViewById(R.id.cloudMarketing).getVisibility() != View.VISIBLE;
         ((cc.huoyan.retail.common.ui.BoundedDialogLayout) content)
                 .setMaxHeight(decor.getHeight() - Math.round(32 * density));
         window.setLayout(Math.min(Math.round((compact ? 672 : 840) * density), decor.getWidth() - Math.round(32 * density)),

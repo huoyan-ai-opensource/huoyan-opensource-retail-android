@@ -21,6 +21,7 @@ import androidx.fragment.app.FragmentManager;
 import androidx.lifecycle.LifecycleOwner;
 
 import cc.huoyan.retail.R;
+import cc.huoyan.retail.common.LocalizedText;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -72,7 +73,7 @@ public class SelectOptionDialog extends DialogFragment {
     public static void show(FragmentManager manager, String key, String title, String subtitle,
                             List<String> labels, List<String> values, String selected, boolean completeResult) {
         if (labels.size() != values.size())
-            throw new IllegalArgumentException("选项文案和值数量不一致");
+            throw new IllegalArgumentException(LocalizedText.get(R.string.local_options_mismatch));
         if (manager.isStateSaved() || manager.findFragmentByTag(TAG) != null) return;
         Bundle args = new Bundle();
         args.putString("key", key);

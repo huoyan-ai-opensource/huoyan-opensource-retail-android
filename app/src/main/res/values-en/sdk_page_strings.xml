@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sdk_authorization_details">License details</string>
+    <string name="sdk_authorization_refresh">Refresh license details</string>
+    <string name="sdk_authorization_loading">Loading license information…</string>
+    <string name="sdk_authorization_unknown">Unknown</string>
+    <string name="sdk_authorization_read_failed">Some license information could not be loaded: %1$s. Refresh to try again.</string>
+    <string name="sdk_connection_not_connected">Disconnected</string>
+    <string name="sdk_local_aidl_requires_android">Local AIDL requires Android 8.1 or later</string>
+    <string name="cloud_disable">Disable cloud service</string>
+    <string name="cloud_disabled_success">Cloud service disabled</string>
+</resources>

@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="activation_models_loading">正在读取模型列表…</string>
+    <string name="activation_model_switching">正在切换模型…</string>
+    <string name="activation_working">正在激活…</string>
+    <string name="activation_model_select">选择模型</string>
+    <string name="activation_model_select_hint">请选择本次使用的识别模型</string>
+    <string name="activation_model_switch_hint">请选择要切换的模型</string>
+    <string name="activation_model_switched">模型切换成功</string>
+    <string name="activation_succeeded">激活成功</string>
+    <string name="activation_failed_code">操作失败（%1$d）</string>
+    <string name="activation_scan_invalid">二维码缺少有效激活信息</string>
+    <string name="activation_read_code_failed">激活码读取失败，请重试</string>
+    <string name="activation_models_failed">读取模型列表失败</string>
+    <string name="activation_models_failed_retry">读取模型列表失败，请重试</string>
+    <string name="activation_models_empty">暂无可选模型</string>
+    <string name="activation_models_incomplete">模型列表信息不完整，请重试</string>
+    <string name="activation_result_unknown">操作结果未知，请查看当前模型后再操作</string>
+    <string name="activation_connection_changed">连接已变更，请重新选择模型</string>
+    <string name="sdk_request_not_sent">SDK 未连接，请求未发送</string>
+    <string name="sdk_goods_invalid">SDK 商品数据无效</string>
+    <string name="sdk_binding_invalid">只允许保存完整的成功绑定回执</string>
+    <string name="camera_back_name">后置摄像头</string>
+    <string name="camera_front_name">前置摄像头</string>
+    <string name="camera_system_name">系统摄像头</string>
+    <string name="camera_permission_required">请在系统设置中允许相机权限</string>
+    <string name="camera_native_unavailable">所选原生相机不可用</string>
+    <string name="camera_native_disconnected">原生相机连接已断开</string>
+    <string name="camera_native_open_error">原生相机打开失败（%1$d）</string>
+    <string name="camera_native_timeout">原生相机启动超时</string>
+    <string name="camera_native_open_failed">原生相机打开失败：%1$s</string>
+    <string name="camera_native_capture_failed">原生相机采集失败：%1$s</string>
+    <string name="camera_native_preview_unsupported">原生相机不支持此预览组合，请调整分辨率</string>
+    <string name="camera_native_session_failed">原生相机会话创建失败：%1$s</string>
+    <string name="camera_native_frame_failed">原生相机图像读取失败：%1$s</string>
+    <string name="camera_usb_permission_cancelled">USB 相机授权已取消</string>
+    <string name="camera_usb_disconnected">USB 相机已断开</string>
+    <string name="camera_usb_open_failed">USB 相机打开失败：%1$s</string>
+    <string name="local_checkout_not_printable">当前收银单不可打印</string>
+    <string name="local_camera_type_invalid">未知相机类型</string>
+    <string name="local_yuv_bounds_invalid">YUV 裁剪必须为偶数边界</string>
+    <string name="local_rotation_invalid">只支持直角旋转</string>
+    <string name="local_nv21_invalid">NV21 图像尺寸或数据不合法</string>
+    <string name="local_converter_released">转换器已释放</string>
+    <string name="local_size_negative">尺寸不能为负</string>
+    <string name="local_options_mismatch">选项文案和值数量不一致</string>
+
+    <!-- 本地业务边界的固定错误原因；匹配后只翻译显示，不改变 SDK 原始回执。 -->
+    <string-array name="retail_local_message_sources" translatable="false">
+        <item>读取模型列表失败，请重试</item>
+        <item>读取模型列表失败</item>
+        <item>暂无可选模型</item>
+        <item>模型列表信息不完整，请重试</item>
+        <item>操作结果未知，请查看当前模型后再操作</item>
+        <item>连接已变更，请重新选择模型</item>
+        <item>SDK 未连接，请求未发送</item>
+        <item>SDK 商品数据无效</item>
+        <item>只允许保存完整的成功绑定回执</item>
+        <item>当前收银单不可打印</item>
+        <item>未知相机类型</item>
+        <item>YUV 裁剪必须为偶数边界</item>
+        <item>只支持直角旋转</item>
+        <item>NV21 图像尺寸或数据不合法</item>
+        <item>转换器已释放</item>
+        <item>尺寸不能为负</item>
+        <item>选项文案和值数量不一致</item>
+    </string-array>
+    <string-array name="retail_local_message_values">
+        <item>@string/activation_models_failed_retry</item>
+        <item>@string/activation_models_failed</item>
+        <item>@string/activation_models_empty</item>
+        <item>@string/activation_models_incomplete</item>
+        <item>@string/activation_result_unknown</item>
+        <item>@string/activation_connection_changed</item>
+        <item>@string/sdk_request_not_sent</item>
+        <item>@string/sdk_goods_invalid</item>
+        <item>@string/sdk_binding_invalid</item>
+        <item>@string/local_checkout_not_printable</item>
+        <item>@string/local_camera_type_invalid</item>
+        <item>@string/local_yuv_bounds_invalid</item>
+        <item>@string/local_rotation_invalid</item>
+        <item>@string/local_nv21_invalid</item>
+        <item>@string/local_converter_released</item>
+        <item>@string/local_size_negative</item>
+        <item>@string/local_options_mismatch</item>
+    </string-array>
+</resources>

@@ -1,27 +1,23 @@
 package cc.huoyan.retail.settings;
 
-
 import android.text.TextUtils;
-import android.util.Log;
 import android.view.View;
 import android.widget.TextView;
-import android.widget.Switch;
-
 
 import cc.huoyan.retail.BuildConfig;
 import cc.huoyan.retail.R;
-import cc.huoyan.retail.common.ui.BaseFragment;
-import cc.huoyan.retail.data.SPManager;
-import cc.huoyan.retail.device.DeviceUtils;
-import cc.huoyan.retail.common.ui.DialogUtil;
-import cc.huoyan.retail.common.ui.AlertConfirmDialogListener;
 import cc.huoyan.retail.common.IOThreadHelper;
+import cc.huoyan.retail.common.ui.BaseFragment;
+import cc.huoyan.retail.common.ui.LoadingDialog;
 import cc.huoyan.retail.common.ui.ToastEx;
-
-import cc.huoyan.sdk.client.model.CertInfo;
-import cc.huoyan.sdk.client.model.Capability;
+import cc.huoyan.retail.device.DeviceUtils;
+import cc.huoyan.retail.sdk.SdkPermissionGuide;
+import cc.huoyan.retail.sdk.SdkChannelManager;
 import cc.huoyan.retail.sdk.SdkVersionDisplay;
-import cc.huoyan.sdk.client.model.CloudStatus;
+import cc.huoyan.sdk.client.SdkConfig;
+import cc.huoyan.sdk.client.deployment.SdkShell;
+import cc.huoyan.sdk.client.model.Capability;
+import cc.huoyan.sdk.client.model.CertInfo;
 import cc.huoyan.sdk.client.model.StatusSnapshot;
 
 import java.text.SimpleDateFormat;
@@ -29,27 +25,19 @@ import java.util.Date;
 import java.util.Locale;
 
 /**
- * 授权面板视图；云状态和面板查询由 Presenter 管理，激活交给共享弹窗会话。
+ * 与其他客户端一致的设备及证书面板，云业务保留在独立云服务弹窗中。
  */
 public class PanelFragment extends BaseFragment implements PanelPresenter.View {
-    /**
-     * 授权页面的既有日志标签。
-     */
-    private static final String LOG_TAG = "PanelFragment";
-    /**
-     * 客户端版本展示。
-     */
-    private TextView appVersionTv;
-    /**
-     * 可复制的设备序列号展示。
-     */
-    private TextView hardwareSerialTv;
     /**
      * SDK 版本展示。
      */
     private TextView sdkVersionTv;
     /**
-     * 模型实际就绪状态展示。
+     * 本机通道可独立读取安装版本，局域网通道不能使用此值。
+     */
+    private String installedSdkVersion;
+    /**
+     * 证书实际有效性展示，与模型加载状态相互独立。
      */
     private TextView activeStatusTv;
     /**
@@ -65,35 +53,32 @@ public class PanelFragment extends BaseFragment implements PanelPresenter.View {
      */
     private TextView serialTypeTv;
     /**
-     * 打开激活码输入的入口。
+     * 重新读取真实证书的按钮。
      */
-    private TextView activateTv;
+    private View refresh;
     /**
-     * 云服务开关控件。
+     * 打开统一激活码流程的按钮。
      */
-    private Switch cloudServiceSwitch;
+    private View activate;
     /**
-     * 程序化回显时屏蔽开关监听，避免把渲染误当作用户操作。
-     */
-    private boolean renderingCloudStatus;
-    /**
-     * 云开关与授权快照协调者。
+     * 当前视图生命周期内的只读协调者。
      */
     private PanelPresenter presenter;
-
+    /**
+     * 当前是否有授权读取请求在途，仅由主线程修改。
+     */
+    private boolean loading;
 
     /**
-     * 根据是否独立页面选择授权布局。
+     * 所有入口共用统一授权布局。
      */
     @Override
     protected int getLayoutResId() {
-        if (getArguments() != null && getArguments().getBoolean("standalone"))
-            return R.layout.page_authorization;
-        return R.layout.fragment_panel;
+        return R.layout.page_authorization;
     }
 
     /**
-     * 创建当前视图的 Presenter 并绑定界面操作。
+     * 绑定设备信息与刷新入口，不在主线程调用 SDK。
      */
     @Override
     protected void initView(View view) {
@@ -102,177 +87,135 @@ public class PanelFragment extends BaseFragment implements PanelPresenter.View {
                 new PanelSdkSource());
         requireActivity().getSupportFragmentManager().setFragmentResultListener(
                 ActivationFlowFragment.RESULT, getViewLifecycleOwner(), (key, result) -> presenter.refresh());
-        activateTv = view.findViewById(R.id.activate);
-        activateTv.setOnClickListener(v -> ActivationFlowFragment.open(requireActivity()));
-        appVersionTv = view.findViewById(R.id.app_version);
-        hardwareSerialTv = view.findViewById(R.id.hardware_serial);
-        // 本机型号无需等待 SDK 回执；兼容不含该行的旧面板布局。
-        TextView deviceModel = view.findViewById(R.id.device_model);
-        if (deviceModel != null) {
-            String model = DeviceUtils.getPhoneType();
-            deviceModel.setText(TextUtils.isEmpty(model) ? getString(R.string.text_unavailable) : model);
-        }
+        activate = view.findViewById(R.id.activate);
+        activate.setOnClickListener(v -> ActivationFlowFragment.open(requireActivity()));
+        refresh = view.findViewById(R.id.authorizationRefresh);
+        refresh.setOnClickListener(v -> presenter.refresh());
+        ((TextView) view.findViewById(R.id.app_version)).setText("v" + BuildConfig.VERSION_NAME);
+        ((TextView) view.findViewById(R.id.device_model)).setText(display(DeviceUtils.getPhoneType()));
+        TextView hardwareSerial = view.findViewById(R.id.hardware_serial);
+        hardwareSerial.setText(display(DeviceUtils.getSerialNumber()));
+        hardwareSerial.setOnClickListener(v -> {
+            android.content.ClipboardManager clipboard = (android.content.ClipboardManager)
+                    requireContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+            if (clipboard == null) return;
+            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("serial", hardwareSerial.getText()));
+            ToastEx.showSuccessToast(requireContext(), R.string.land_serial_copied);
+        });
         sdkVersionTv = view.findViewById(R.id.sdk_version);
+        if (SdkChannelManager.getInstance().getChannel() == SdkConfig.Channel.AIDL) {
+            android.content.pm.PackageInfo installed = SdkShell.installedVersion(requireContext().getPackageManager());
+            installedSdkVersion = installed == null ? null : installed.versionName;
+        } else installedSdkVersion = null;
+        sdkVersionTv.setText(display(installedSdkVersion));
         activeStatusTv = view.findViewById(R.id.active_status);
         serviceStartTimeTv = view.findViewById(R.id.service_start_time);
         serviceExpireTimeTv = view.findViewById(R.id.service_expire_time);
         serialTypeTv = view.findViewById(R.id.serial_type);
-        hardwareSerialTv.setOnClickListener(v -> {
-            android.content.ClipboardManager clipboard = (android.content.ClipboardManager)
-                    requireContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE);
-            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("serial", hardwareSerialTv.getText()));
-            ToastEx.showSuccessToast(requireContext(), R.string.land_serial_copied);
-        });
-        cloudServiceSwitch = view.findViewById(R.id.cloudServiceSwitch);
-        cloudServiceSwitch.setOnCheckedChangeListener((button, checked) -> {
-            if (renderingCloudStatus || presenter.cloudRunning() || presenter.cloudEnabled() == null || checked == presenter.cloudEnabled())
-                return;
-            renderCloudStatus();
-            if (checked) {
-                if (!checkCloudBinding()) return;
-                DialogUtil.showAlertDialog(getChildFragmentManager(),
-                        getString(R.string.panel_cloud_service), getString(R.string.panel_cloud_enable_confirm),
-                        getString(R.string.button_confirm), getString(R.string.button_cancel),
-                        new AlertConfirmDialogListener() {
-                            /** 用户确认后提交云服务开关变更。 */
-                            @Override
-                            public void onConfirm() {
-                                requestCloudStatus(true);
-                            }
-
-                            /** 取消确认时保持云服务原状态。 */
-                            @Override
-                            public void onCancel() {
-                            }
-                        });
-            } else {
-                requestCloudStatus(false);
-            }
-        });
-
+        isDataLoaded = false;
     }
 
     /**
-     * 开启云服务仍须先确认门店绑定；读取和关闭不受此条件限制。
-     */
-    private void requestCloudStatus(Boolean requested) {
-        if (Boolean.TRUE.equals(requested) && !checkCloudBinding()) return;
-        presenter.cloud(requested);
-    }
-
-    /**
-     * 回显真实云状态，程序赋值不触发写接口。
+     * 刷新、首次加载和激活后的重查使用同一等待框。
      */
     @Override
-    public void cloudChanged() {
-        renderCloudStatus();
-        if (BuildConfig.DEBUG) Log.d(LOG_TAG, "[Biz] cloud_enabled=" + presenter.cloudEnabled());
+    public void panelLoading(boolean busy) {
+        loading = busy;
+        refresh.setEnabled(!busy);
+        activate.setEnabled(!busy);
+        refresh.setAlpha(busy ? 0.5f : 1f);
+        activate.setAlpha(busy ? 0.5f : 1f);
+        if (getView() != null) getView().post(this::renderLoading);
     }
 
     /**
-     * 显示云接口失败原因。
+     * 等待框随页面管理，重建后的无在途任务不保留遮罩。
+     */
+    private void renderLoading() {
+        if (getView() == null) return;
+        LoadingDialog dialog = (LoadingDialog) getChildFragmentManager().findFragmentByTag("authorizationLoading");
+        if (!loading) {
+            if (dialog != null) dialog.dismissAllowingStateLoss();
+        } else if (isResumed() && !getChildFragmentManager().isStateSaved() && dialog == null) {
+            dialog = new LoadingDialog(getString(R.string.sdk_authorization_loading));
+            dialog.setCancelable(false);
+            dialog.showNow(getChildFragmentManager(), "authorizationLoading");
+        }
+    }
+
+    /**
+     * 展示独立读取结果，失败时保留已取得的数据并提供刷新重试。
      */
     @Override
-    public void cloudFailed(CloudStatus response) {
-        if (response != null && cc.huoyan.retail.sdk.SdkPermissionGuide.showIfRequired(
-                requireActivity(), response.getCode(), response.getReason())) return;
-        String reason = response == null ? getString(R.string.sdk_error_not_connected) : response.getReason();
-        if (reason == null || reason.isEmpty()) reason = String.valueOf(response.getCode());
-        ToastEx.createToast(requireContext(), getString(R.string.panel_cloud_failed, reason));
+    public void panelLoaded(StatusSnapshot status, CertInfo cert, Capability capability) {
+        boolean hasStatus = status != null && status.getCode() == 0;
+        boolean hasCert = cert != null && cert.getCode() == 0;
+        String version = SdkVersionDisplay.name(capability);
+        if (TextUtils.isEmpty(version) && hasCert) version = cert.getSdkVersionName();
+        if (version != null) version = version.trim();
+        if ((TextUtils.isEmpty(version) || "unknown".equalsIgnoreCase(version) || "null".equalsIgnoreCase(version))
+                && SdkChannelManager.getInstance().getChannel() == SdkConfig.Channel.AIDL)
+            version = installedSdkVersion;
+        sdkVersionTv.setText(display(version));
+        Boolean authorized = hasStatus ? status.getCertificateValid() : null;
+        activeStatusTv.setText(authorized == null ? R.string.sdk_authorization_unknown
+                : authorized ? R.string.panel_activation_status_active : R.string.panel_activation_status_inactive);
+        serviceStartTimeTv.setText(display(hasCert ? formatEpochSeconds(cert.getActivatedAt()) : null));
+        serviceExpireTimeTv.setText(display(hasCert ? formatEpochSeconds(cert.getExpiresAt()) : null));
+        serialTypeTv.setText(display(hasCert ? cert.getLicenseType() : null));
+        if (!hasStatus || !hasCert) {
+            String reason = !hasStatus && status != null ? status.getReason()
+                    : !hasCert && cert != null ? cert.getReason() : getString(R.string.sdk_error_not_connected);
+            int code = !hasStatus && status != null ? status.getCode() : cert == null ? -1 : cert.getCode();
+            if (SdkPermissionGuide.showIfRequired(requireActivity(), code, reason)) return;
+            ToastEx.showFailureToast(requireContext(), getString(R.string.sdk_authorization_read_failed, display(reason)));
+        }
     }
 
     /**
-     * 回显 Presenter 的真实云状态和忙碌状态，不触发写请求。
+     * 空值与协议 unknown 均以统一占位展示，不伪造已激活状态。
      */
-    private void renderCloudStatus() {
-        cloudServiceSwitch.setEnabled(false);
-        // 回显不调用写接口；监听器通过请求中标记与终态值过滤程序赋值。
-        renderingCloudStatus = true;
-        cloudServiceSwitch.setChecked(Boolean.TRUE.equals(presenter.cloudEnabled()));
-        renderingCloudStatus = false;
-        cloudServiceSwitch.setEnabled(!presenter.cloudRunning() && presenter.cloudEnabled() != null);
+    private String display(String value) {
+        String text = value == null ? "" : value.trim();
+        return text.isEmpty() || "unknown".equalsIgnoreCase(text) || "null".equalsIgnoreCase(text)
+                ? getString(R.string.text_unavailable) : text;
     }
 
     /**
-     * 保留开启云服务前的门店绑定提示。
+     * 格式化秒级时间戳，无有效时间时交由页面显示占位。
      */
-    private boolean checkCloudBinding() {
-        if (SPManager.getInstance().hasBoundShop()) return true;
-        ToastEx.createToast(requireContext(), getString(R.string.cloud_bind_shop_first));
-        return false;
+    static String formatEpochSeconds(long epochSeconds) {
+        if (epochSeconds <= 0 || epochSeconds > Long.MAX_VALUE / 1000) return "";
+        return new SimpleDateFormat("yyyy/MM/dd HH:mm:ss", Locale.getDefault())
+                .format(new Date(epochSeconds * 1000L));
     }
 
     /**
-     * 返回控制面板时重新读取 SDK 的云端服务状态。
+     * 页面可见时恢复当前任务的等待状态。
      */
     @Override
     public void onResume() {
         super.onResume();
-        presenter.resume();
+        if (getView() != null) getView().post(this::renderLoading);
     }
 
     /**
-     * 展示 SDK 与证书快照。
-     */
-    @Override
-    public void panelLoaded(StatusSnapshot status, CertInfo cert, Capability capability) {
-        updatePanelUi(status, cert, capability);
-    }
-
-    /**
-     * 将 SDK 状态和证书快照映射为本地化展示。
-     */
-    private void updatePanelUi(StatusSnapshot status, CertInfo certInfo, Capability capability) {
-        appVersionTv.setText(String.format("v%s", BuildConfig.VERSION_NAME));
-        if (mContext != null) {
-            hardwareSerialTv.setText(DeviceUtils.getSerialNumber());
-        }
-        boolean hasCert = certInfo != null && certInfo.getCode() == 0;
-        String sdkVersion = SdkVersionDisplay.name(capability);
-        sdkVersionTv.setText(sdkVersion != null ? sdkVersion : getString(R.string.text_unavailable));
-        // 只有模型真正就绪才视为完成激活；模型准备中/未就绪仍显示“未激活”。
-        boolean activated = cc.huoyan.sdk.client.status.SdkStatus.modelReady(status);
-        activeStatusTv.setText(activated
-                ? getString(R.string.panel_activation_status_active)
-                : getString(R.string.panel_activation_status_inactive));
-        serviceStartTimeTv.setText(hasCert ? formatEpochSeconds(certInfo.getActivatedAt()) : "");
-        serviceExpireTimeTv.setText(hasCert ? formatEpochSeconds(certInfo.getExpiresAt()) : "");
-        // “授权版本”对应证书视图的 license_type；此前这里被固定清空，导致激活成功后始终无显示。
-        String licenseType = hasCert ? certInfo.getLicenseType() : null;
-        serialTypeTv.setText(TextUtils.isEmpty(licenseType)
-                ? getString(R.string.text_unavailable) : licenseType);
-    }
-
-    /**
-     * 面板时间字段格式化：v2 证书回执的 activatedAt/expiresAt
-     * 为秒级时间戳，0 或负值视为无数据回退空串。
-     *
-     * @param epochSeconds 秒级时间戳
-     * @return yyyy/MM/dd HH:mm:ss 格式化文本；无数据返回空串
-     */
-    static String formatEpochSeconds(long epochSeconds) {
-        if (epochSeconds <= 0) {
-            return "";
-        }
-        return new SimpleDateFormat("yyyy/MM/dd HH:mm:ss", Locale.getDefault()).format(new Date(epochSeconds * 1000L));
-    }
-
-    /**
-     * 请求最新面板与证书信息。
+     * 首次显示时读取真实信息，后续由刷新或激活结果显式触发。
      */
     @Override
     protected void loadData() {
         presenter.refresh();
-        activateTv.setText(getArguments() != null && getArguments().getBoolean("standalone")
-                ? R.string.land_activate_device : R.string.panel_activation_button);
     }
 
     /**
-     * 解绑 Presenter，阻止旧查询回写。
+     * 释放页面引用，旧查询不能关闭新页面的等待或覆盖显示。
      */
     @Override
     public void onDestroyView() {
         presenter.detach();
+        loading = false;
+        refresh = null;
+        activate = null;
         super.onDestroyView();
     }
 }

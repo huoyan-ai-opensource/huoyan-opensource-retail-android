@@ -26,7 +26,7 @@
     <string name="home_sdk_version">SDK: %1$s</string>
     <string name="home_serial">SN: %1$s</string>
     <string name="home_connection">SDK connection: %1$s</string>
-    <string name="home_copyright">广州芯海智控科技有限公司</string>
+    <string name="home_copyright">Guangzhou Xinhai Intelligent Control Technology Co., Ltd.</string>
     <string name="learning_busy">Learning in progress. Please wait.</string>
     <string name="goods_clear">Clear</string>
     <string name="goods_space">Space</string>
@@ -38,7 +38,7 @@
     <string name="goods_learn_short">Learning</string>
 
     <string name="goods_management_sort">Sort</string>
-    <string name="goods_management_pricing">Pricing</string>
+    <string name="goods_management_pricing">Pricing mode</string>
     <string name="goods_management_sort_value">Sort · %1$s</string>
     <string name="goods_management_pricing_value">Pricing · %1$s</string>
     <string-array name="goods_management_sort_options">

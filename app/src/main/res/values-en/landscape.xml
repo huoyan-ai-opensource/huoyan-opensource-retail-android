@@ -1,6 +1,6 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="land_camera_display_settings">Camera image</string>
+    <string name="land_camera_display_settings">Image settings</string>
     <string name="land_chevron">›</string>
     <string name="land_placeholder">—</string>
     <string name="land_mirror_hint">Change the image direction</string>
@@ -9,7 +9,7 @@
     <string name="land_device_preview">Camera preview</string>
     <string name="land_camera_coordinates_hint">The preview and detection area stay aligned when scaled.</string>
     <string name="land_weighing_hint">Enable pricing by weight</string>
-    <string name="land_scale_aclas">Aclas</string>
+    <string name="land_scale_aclas">Aclas scale</string>
     <string name="land_refresh_ports">Refresh ports</string>
     <string name="land_scale_test_hint">Start the test to check weight, zero the scale or set tare.</string>
     <string name="land_scale_not_started">Scale test has not started</string>
@@ -17,7 +17,7 @@
     <string name="land_waiting_weight">Waiting for scale readings</string>
     <string name="land_start_scale_test">Start scale test</string>
     <string name="land_printing_hint">Enable receipt printing; select a printer and test its connection first</string>
-    <string name="land_connection_type">Connection</string>
+    <string name="land_connection_type">Connection type</string>
     <string name="land_usb">USB</string>
     <string name="land_stable_recognition_hint">Available with weighing off; recognize when the image change exceeds the threshold</string>
     <string name="land_recognition_parameters">Recognition parameters</string>
@@ -39,8 +39,8 @@
     <string name="land_runtime_logs">Runtime logs</string>
     <string name="land_download_sdk">Download and install</string>
     <string name="land_install_sdk">Get SDK</string>
-    <string name="land_sdk_aidl">Local</string>
-    <string name="land_sdk_ws">LAN</string>
+    <string name="land_sdk_aidl">Local AIDL</string>
+    <string name="land_sdk_ws">LAN WS</string>
     <string name="land_sdk_device_ip">SDK device IP</string>
     <string name="land_sdk_ip_hint">192.168.1.100</string>
     <string name="land_sdk_ip_help">Enter an IP or choose a device from the list.</string>

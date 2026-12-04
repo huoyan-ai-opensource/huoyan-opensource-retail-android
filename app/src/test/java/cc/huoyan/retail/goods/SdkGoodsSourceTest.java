@@ -135,7 +135,7 @@ public class SdkGoodsSourceTest {
                 assertEquals("createGoods", method);
                 return result;
             }));
-            assertThrows(IllegalStateException.class, () -> source.save(SdkGoodsSource.fromSdk(goods("1", "001", 100)), false));
+            assertThrows(IllegalStateException.class, () -> source.save(SdkGoodsSource.fromSdk(goods("1", "001", 100), String::valueOf), false));
             assertEquals(Arrays.asList("queryGoods", "createGoods"), calls);
         }
     }
@@ -160,13 +160,13 @@ public class SdkGoodsSourceTest {
                 assertFalse(save.hasSort());
                 return new GoodsResult(0, null, record);
             }));
-            source.save(SdkGoodsSource.fromSdk(record), editing);
+            source.save(SdkGoodsSource.fromSdk(record, String::valueOf), editing);
         }
     }
 
     @Test
     public void staleIdentityCannotUpdateOrDeleteCurrentShopGoods() {
-        GoodsEntity old = SdkGoodsSource.fromSdk(goods("1", "001", 100));
+        GoodsEntity old = SdkGoodsSource.fromSdk(goods("1", "001", 100), String::valueOf);
         SdkGoodsSource source = source(client((method, args) -> {
             assertEquals("queryGoods", method);
             return page(1, 1, 1, goods("2", "001", 100));
@@ -186,7 +186,7 @@ public class SdkGoodsSourceTest {
             assertEquals("1", args[0]);
             return new BaseResult(500, "delete failed");
         }));
-        assertThrows(IllegalStateException.class, () -> source.delete(SdkGoodsSource.fromSdk(record)));
+        assertThrows(IllegalStateException.class, () -> source.delete(SdkGoodsSource.fromSdk(record, String::valueOf)));
         assertEquals(Arrays.asList("queryGoods", "deleteGoods"), calls);
     }
 

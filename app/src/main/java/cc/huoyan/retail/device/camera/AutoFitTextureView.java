@@ -4,6 +4,8 @@ import android.content.Context;
 import android.util.AttributeSet;
 import android.view.TextureView;
 
+import cc.huoyan.retail.R;
+
 public class AutoFitTextureView extends TextureView {
     private int mRatioWidth = 0;
     private int mRatioHeight = 0;
@@ -40,7 +42,7 @@ public class AutoFitTextureView extends TextureView {
      */
     public void setAspectRatio(int width, int height) {
         if (width < 0 || height < 0) {
-            throw new IllegalArgumentException("尺寸不能为负");
+            throw new IllegalArgumentException(getContext().getString(R.string.local_size_negative));
         }
         if (mRatioWidth == width && mRatioHeight == height) return;
         mRatioWidth = width;

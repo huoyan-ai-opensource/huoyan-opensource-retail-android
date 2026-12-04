@@ -303,7 +303,7 @@
     <string name="status_sdk_stopped">SDK已停止</string>
     <string name="status_sdk_cleanup_pending">SDK数据清理待完成</string>
     <string name="status_sdk_status_unavailable">SDK状态暂不可用</string>
-    <string name="panel_cloud_enable_confirm">开启后将由云端托管商品，且不可关闭。是否开启云端服务？</string>
+    <string name="panel_cloud_enable_confirm">开启后将由云端托管商品。是否开启云端服务？</string>
     <string name="panel_cloud_failed">云端服务操作失败：%1$s</string>
     <string name="library_backup">备份识别库</string>
     <string name="library_restore">恢复识别库</string>

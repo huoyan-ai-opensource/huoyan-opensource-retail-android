@@ -25,6 +25,7 @@ import java.lang.ref.WeakReference;
 
 import cc.huoyan.retail.BuildConfig;
 import cc.huoyan.retail.R;
+import cc.huoyan.retail.common.LocalizedText;
 
 /**
  * 应用内一次性结果提示；独立窗口覆盖业务弹窗，不抢焦点、不拦截触摸。
@@ -224,7 +225,8 @@ public final class ToastEx {
         owner = activity;
         windowManager = activity.getWindowManager();
         currentView = LayoutInflater.from(activity).inflate(R.layout.view_toast, null);
-        ((TextView) currentView.findViewById(R.id.toast_text)).setText(msg);
+        ((TextView) currentView.findViewById(R.id.toast_text)).setText(drawableId == R.drawable.ic_toast_warning
+                ? LocalizedText.message(activity, msg) : msg);
         ((ImageView) currentView.findViewById(R.id.toast_image)).setImageResource(drawableId);
         windowParams = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,

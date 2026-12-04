@@ -60,7 +60,7 @@ public class SettingsPageActivity extends BaseActivity {
                 break;
             case "authorization":
                 fragment = new PanelFragment();
-                title = R.string.land_title_authorization;
+                title = R.string.sdk_authorization_details;
                 break;
             case "sdk":
                 fragment = new SdkConnectionFragment();

@@ -155,6 +155,36 @@ public class CloudServicePresenterTest {
     }
 
     /**
+     * 只允许关闭已知开启的服务，提交互斥并复查真实状态。
+     */
+    @Test
+    public void disablingRequiresKnownEnabledStateAndRefreshesActualState() {
+        Source source = new Source() {
+            /** 模拟关闭成功，后续读取必须展示真实关闭状态。 */
+            @Override
+            public CloudServicePresenter.Result run(CloudServicePresenter.Action action, String input) {
+                assertEquals(CloudServicePresenter.Action.DISABLE, action);
+                status = new CloudStatus(0, null, false);
+                return super.run(action, input);
+            }
+        };
+        QueuedExecutor worker = new QueuedExecutor();
+        CloudServicePresenter presenter = new CloudServicePresenter(worker, Runnable::run, source);
+        presenter.run(CloudServicePresenter.Action.DISABLE, null);
+        assertEquals(0, worker.pending());
+        presenter.refresh();
+        worker.drain();
+        presenter.run(CloudServicePresenter.Action.DISABLE, null);
+        presenter.run(CloudServicePresenter.Action.DISABLE, null);
+        assertEquals(1, worker.pending());
+        worker.drain();
+        assertEquals(1, source.calls);
+        assertEquals(Boolean.FALSE, presenter.enabled);
+        presenter.run(CloudServicePresenter.Action.DISABLE, null);
+        assertEquals(0, worker.pending());
+    }
+
+    /**
      * 捕获一次性提示，确保重绘和回执交付互不混淆。
      */
     private static final class NoticeView implements CloudServicePresenter.View {

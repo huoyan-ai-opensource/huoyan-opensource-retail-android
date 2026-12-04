@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sdk_authorization_details">授权信息</string>
+    <string name="sdk_authorization_refresh">刷新授权信息</string>
+    <string name="sdk_authorization_loading">正在读取授权信息…</string>
+    <string name="sdk_authorization_unknown">未知</string>
+    <string name="sdk_authorization_read_failed">部分授权信息读取失败：%1$s，请刷新重试</string>
+    <string name="sdk_connection_not_connected">未连接</string>
+    <string name="sdk_local_aidl_requires_android">本机 AIDL 连接需要 Android 8.1 或更高版本</string>
+    <string name="cloud_disable">关闭云端服务</string>
+    <string name="cloud_disabled_success">云端服务已关闭</string>
+</resources>

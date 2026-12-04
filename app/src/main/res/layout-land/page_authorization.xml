@@ -4,23 +4,24 @@
     android:orientation="vertical"
     android:background="#F2F4F8">
 
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="@dimen/dp_0"
         android:layout_weight="1"
         android:orientation="horizontal"
-        android:paddingLeft="@dimen/dp_8"
-        android:paddingRight="@dimen/dp_8"
-        android:paddingTop="@dimen/dp_6"
-        android:paddingBottom="@dimen/dp_6">
+        android:paddingLeft="@dimen/dp_16"
+        android:paddingRight="@dimen/dp_16"
+        android:paddingTop="@dimen/dp_8"
+        android:paddingBottom="@dimen/dp_8">
 
         <LinearLayout
             android:layout_width="@dimen/dp_0"
             android:layout_height="match_parent"
+            android:layout_weight="584"
             android:orientation="vertical"
-            android:padding="@dimen/dp_8"
-            android:background="@drawable/land_card"
-            android:layout_weight="584">
+            android:padding="@dimen/dp_12"
+            android:background="@drawable/land_card">
 
             <ScrollView
                 android:layout_width="match_parent"
@@ -51,35 +52,33 @@
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:gravity="center_vertical"
-                        android:minHeight="@dimen/dp_32"
-                        android:paddingTop="@dimen/dp_3"
-                        android:paddingBottom="@dimen/dp_3">
+                        android:minHeight="@dimen/dp_26"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical">
 
                         <TextView
-                            android:layout_width="match_parent"
+                            android:layout_width="@dimen/dp_0"
                             android:layout_height="wrap_content"
                             android:textSize="@dimen/sp_9"
                             android:textColor="#293A51"
                             android:includeFontPadding="false"
-                            android:gravity="start|center_vertical"
+                            android:layout_weight="1"
+                            android:gravity="center_vertical"
                             android:text="@string/panel_client_version"
                             android:fontFamily="@font/retail_sans" />
 
                         <TextView
-                            android:layout_width="match_parent"
+                            android:layout_width="@dimen/dp_150"
                             android:layout_height="wrap_content"
                             android:id="@+id/app_version"
                             android:textSize="@dimen/sp_9"
                             android:textColor="#6E7C90"
                             android:includeFontPadding="false"
-                            android:gravity="start|center_vertical"
-                            android:maxLines="2"
-                            android:ellipsize="end"
+                            android:gravity="end"
+                            android:maxLines="1"
+                            android:ellipsize="middle"
                             android:text="@string/land_placeholder"
-                            android:fontFamily="@font/retail_sans"
-                            android:layout_marginTop="@dimen/dp_3" />
+                            android:fontFamily="@font/retail_sans" />
                     </LinearLayout>
 
                     <Space
@@ -89,35 +88,33 @@
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:gravity="center_vertical"
-                        android:minHeight="@dimen/dp_32"
-                        android:paddingTop="@dimen/dp_3"
-                        android:paddingBottom="@dimen/dp_3">
+                        android:minHeight="@dimen/dp_26"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical">
 
                         <TextView
-                            android:layout_width="match_parent"
+                            android:layout_width="@dimen/dp_0"
                             android:layout_height="wrap_content"
                             android:textSize="@dimen/sp_9"
                             android:textColor="#293A51"
                             android:includeFontPadding="false"
-                            android:gravity="start|center_vertical"
+                            android:layout_weight="1"
+                            android:gravity="center_vertical"
                             android:text="@string/land_sdk_version"
                             android:fontFamily="@font/retail_sans" />
 
                         <TextView
-                            android:layout_width="match_parent"
+                            android:layout_width="@dimen/dp_150"
                             android:layout_height="wrap_content"
                             android:id="@+id/sdk_version"
                             android:textSize="@dimen/sp_9"
                             android:textColor="#6E7C90"
                             android:includeFontPadding="false"
-                            android:gravity="start|center_vertical"
-                            android:maxLines="2"
-                            android:ellipsize="end"
+                            android:gravity="end"
+                            android:maxLines="1"
+                            android:ellipsize="middle"
                             android:text="@string/land_placeholder"
-                            android:fontFamily="@font/retail_sans"
-                            android:layout_marginTop="@dimen/dp_3" />
+                            android:fontFamily="@font/retail_sans" />
                     </LinearLayout>
 
                     <Space
@@ -127,35 +124,33 @@
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:gravity="center_vertical"
-                        android:minHeight="@dimen/dp_32"
-                        android:paddingTop="@dimen/dp_3"
-                        android:paddingBottom="@dimen/dp_3">
+                        android:minHeight="@dimen/dp_26"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical">
 
                         <TextView
-                            android:layout_width="match_parent"
+                            android:layout_width="@dimen/dp_0"
                             android:layout_height="wrap_content"
                             android:textSize="@dimen/sp_9"
                             android:textColor="#293A51"
                             android:includeFontPadding="false"
-                            android:gravity="start|center_vertical"
+                            android:layout_weight="1"
+                            android:gravity="center_vertical"
                             android:text="@string/panel_device_model"
                             android:fontFamily="@font/retail_sans" />
 
                         <TextView
-                            android:layout_width="match_parent"
+                            android:layout_width="@dimen/dp_150"
                             android:layout_height="wrap_content"
                             android:id="@+id/device_model"
                             android:textSize="@dimen/sp_9"
                             android:textColor="#6E7C90"
                             android:includeFontPadding="false"
-                            android:gravity="start|center_vertical"
-                            android:maxLines="2"
-                            android:ellipsize="end"
+                            android:gravity="end"
+                            android:maxLines="1"
+                            android:ellipsize="middle"
                             android:text="@string/land_placeholder"
-                            android:fontFamily="@font/retail_sans"
-                            android:layout_marginTop="@dimen/dp_3" />
+                            android:fontFamily="@font/retail_sans" />
                     </LinearLayout>
 
                     <Space
@@ -165,35 +160,33 @@
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:gravity="center_vertical"
-                        android:minHeight="@dimen/dp_32"
-                        android:paddingTop="@dimen/dp_3"
-                        android:paddingBottom="@dimen/dp_3">
+                        android:minHeight="@dimen/dp_26"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical">
 
                         <TextView
-                            android:layout_width="match_parent"
+                            android:layout_width="@dimen/dp_0"
                             android:layout_height="wrap_content"
                             android:textSize="@dimen/sp_9"
                             android:textColor="#293A51"
                             android:includeFontPadding="false"
-                            android:gravity="start|center_vertical"
+                            android:layout_weight="1"
+                            android:gravity="center_vertical"
                             android:text="@string/panel_hardware_serial"
                             android:fontFamily="@font/retail_sans" />
 
                         <TextView
-                            android:layout_width="match_parent"
+                            android:layout_width="@dimen/dp_150"
                             android:layout_height="wrap_content"
                             android:id="@+id/hardware_serial"
                             android:textSize="@dimen/sp_9"
                             android:textColor="#6E7C90"
                             android:includeFontPadding="false"
-                            android:gravity="start|center_vertical"
-                            android:maxLines="2"
-                            android:ellipsize="end"
+                            android:gravity="end"
+                            android:maxLines="1"
+                            android:ellipsize="middle"
                             android:text="@string/land_placeholder"
-                            android:fontFamily="@font/retail_sans"
-                            android:layout_marginTop="@dimen/dp_3" />
+                            android:fontFamily="@font/retail_sans" />
                     </LinearLayout>
 
                     <Space
@@ -202,48 +195,29 @@
                 </LinearLayout>
             </ScrollView>
 
-            <LinearLayout
+            <TextView
+                android:id="@+id/authorizationRefresh"
                 android:layout_width="match_parent"
                 android:layout_height="@dimen/dp_26"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
+                android:layout_marginTop="@dimen/dp_6"
                 android:background="@drawable/land_field"
-                android:paddingHorizontal="@dimen/dp_8"
-                android:layout_marginTop="@dimen/dp_6">
-
-                <TextView
-                    android:layout_width="@dimen/dp_0"
-                    android:layout_height="match_parent"
-                    android:textSize="@dimen/sp_9"
-                    android:textColor="#293A51"
-                    android:includeFontPadding="false"
-                    android:layout_weight="1"
-                    android:gravity="center_vertical"
-                    android:text="@string/panel_cloud_service"
-                    android:fontFamily="@font/retail_sans" />
-
-                <cc.huoyan.retail.common.ui.LandscapeSwitch
-                    android:layout_width="@dimen/dp_26"
-                    android:layout_height="@dimen/dp_24"
-                    android:id="@+id/cloudServiceSwitch"
-                    android:thumb="@drawable/land_switch_thumb"
-                    android:track="@drawable/land_switch_track"
-                    android:splitTrack="false"
-                    android:thumbTint="@null"
-                    android:trackTint="@null"
-                    android:switchMinWidth="@dimen/dp_26"
-                    android:padding="@dimen/dp_0" />
-            </LinearLayout>
+                android:gravity="center"
+                android:text="@string/sdk_authorization_refresh"
+                android:textSize="@dimen/sp_9"
+                android:textColor="#293A51"
+                android:fontFamily="@font/retail_sans"
+                android:clickable="true"
+                android:focusable="true" />
         </LinearLayout>
 
         <LinearLayout
             android:layout_width="@dimen/dp_0"
             android:layout_height="match_parent"
+            android:layout_weight="608"
             android:orientation="vertical"
             android:background="@drawable/land_card"
-            android:padding="@dimen/dp_8"
-            android:layout_weight="608"
-            android:layout_marginStart="@dimen/dp_8">
+            android:layout_marginStart="@dimen/dp_12"
+            android:padding="@dimen/dp_12">
 
             <ScrollView
                 android:layout_width="match_parent"
@@ -274,140 +248,124 @@
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:orientation="vertical"
+                        android:minHeight="@dimen/dp_26"
+                        android:orientation="horizontal"
                         android:gravity="center_vertical"
-                        android:layout_marginBottom="@dimen/dp_4"
-                        android:minHeight="@dimen/dp_32"
-                        android:paddingTop="@dimen/dp_3"
-                        android:paddingBottom="@dimen/dp_3">
+                        android:layout_marginBottom="@dimen/dp_4">
 
                         <TextView
-                            android:layout_width="match_parent"
+                            android:layout_width="@dimen/dp_0"
                             android:layout_height="wrap_content"
                             android:textSize="@dimen/sp_9"
                             android:textColor="#293A51"
                             android:includeFontPadding="false"
-                            android:gravity="start|center_vertical"
+                            android:layout_weight="1"
+                            android:gravity="center_vertical"
                             android:text="@string/panel_activation_status"
                             android:fontFamily="@font/retail_sans" />
 
                         <TextView
-                            android:layout_width="match_parent"
+                            android:layout_width="@dimen/dp_150"
                             android:layout_height="wrap_content"
                             android:id="@+id/active_status"
                             android:textSize="@dimen/sp_9"
                             android:textColor="#6E7C90"
                             android:includeFontPadding="false"
-                            android:gravity="start|center_vertical"
+                            android:gravity="end"
                             android:text="@string/text_unavailable"
-                            android:fontFamily="@font/retail_sans"
-                            android:layout_marginTop="@dimen/dp_3"
-                            android:maxLines="2"
-                            android:ellipsize="end" />
+                            android:fontFamily="@font/retail_sans" />
                     </LinearLayout>
 
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:orientation="vertical"
+                        android:minHeight="@dimen/dp_26"
+                        android:orientation="horizontal"
                         android:gravity="center_vertical"
-                        android:layout_marginBottom="@dimen/dp_4"
-                        android:minHeight="@dimen/dp_32"
-                        android:paddingTop="@dimen/dp_3"
-                        android:paddingBottom="@dimen/dp_3">
+                        android:layout_marginBottom="@dimen/dp_4">
 
                         <TextView
-                            android:layout_width="match_parent"
+                            android:layout_width="@dimen/dp_0"
                             android:layout_height="wrap_content"
                             android:textSize="@dimen/sp_9"
                             android:textColor="#293A51"
                             android:includeFontPadding="false"
-                            android:gravity="start|center_vertical"
+                            android:layout_weight="1"
+                            android:gravity="center_vertical"
                             android:text="@string/panel_activation_time"
                             android:fontFamily="@font/retail_sans" />
 
                         <TextView
-                            android:layout_width="match_parent"
+                            android:layout_width="@dimen/dp_150"
                             android:layout_height="wrap_content"
                             android:id="@+id/service_start_time"
                             android:textSize="@dimen/sp_9"
                             android:textColor="#6E7C90"
                             android:includeFontPadding="false"
-                            android:gravity="start|center_vertical"
+                            android:gravity="end"
                             android:text="@string/text_unavailable"
-                            android:fontFamily="@font/retail_sans"
-                            android:layout_marginTop="@dimen/dp_3"
-                            android:maxLines="2"
-                            android:ellipsize="end" />
+                            android:fontFamily="@font/retail_sans" />
                     </LinearLayout>
 
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:orientation="vertical"
+                        android:minHeight="@dimen/dp_26"
+                        android:orientation="horizontal"
                         android:gravity="center_vertical"
-                        android:layout_marginBottom="@dimen/dp_4"
-                        android:minHeight="@dimen/dp_32"
-                        android:paddingTop="@dimen/dp_3"
-                        android:paddingBottom="@dimen/dp_3">
+                        android:layout_marginBottom="@dimen/dp_4">
 
                         <TextView
-                            android:layout_width="match_parent"
+                            android:layout_width="@dimen/dp_0"
                             android:layout_height="wrap_content"
                             android:textSize="@dimen/sp_9"
                             android:textColor="#293A51"
                             android:includeFontPadding="false"
-                            android:gravity="start|center_vertical"
+                            android:layout_weight="1"
+                            android:gravity="center_vertical"
                             android:text="@string/panel_activation_expire"
                             android:fontFamily="@font/retail_sans" />
 
                         <TextView
-                            android:layout_width="match_parent"
+                            android:layout_width="@dimen/dp_150"
                             android:layout_height="wrap_content"
                             android:id="@+id/service_expire_time"
                             android:textSize="@dimen/sp_9"
                             android:textColor="#6E7C90"
                             android:includeFontPadding="false"
-                            android:gravity="start|center_vertical"
+                            android:gravity="end"
                             android:text="@string/text_unavailable"
-                            android:fontFamily="@font/retail_sans"
-                            android:layout_marginTop="@dimen/dp_3"
-                            android:maxLines="2"
-                            android:ellipsize="end" />
+                            android:fontFamily="@font/retail_sans" />
                     </LinearLayout>
 
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:gravity="center_vertical"
-                        android:minHeight="@dimen/dp_32"
-                        android:paddingTop="@dimen/dp_3"
-                        android:paddingBottom="@dimen/dp_3">
+                        android:minHeight="@dimen/dp_26"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical">
 
                         <TextView
-                            android:layout_width="match_parent"
+                            android:layout_width="@dimen/dp_0"
                             android:layout_height="wrap_content"
                             android:textSize="@dimen/sp_9"
                             android:textColor="#293A51"
                             android:includeFontPadding="false"
-                            android:gravity="start|center_vertical"
+                            android:layout_weight="1"
+                            android:gravity="center_vertical"
                             android:text="@string/panel_activation_serial_type"
                             android:fontFamily="@font/retail_sans" />
 
                         <TextView
-                            android:layout_width="match_parent"
+                            android:layout_width="@dimen/dp_150"
                             android:layout_height="wrap_content"
                             android:id="@+id/serial_type"
                             android:textSize="@dimen/sp_9"
                             android:textColor="#6E7C90"
                             android:includeFontPadding="false"
-                            android:gravity="start|center_vertical"
+                            android:gravity="end"
                             android:text="@string/text_unavailable"
-                            android:fontFamily="@font/retail_sans"
-                            android:layout_marginTop="@dimen/dp_3"
-                            android:maxLines="2"
-                            android:ellipsize="end" />
+                            android:fontFamily="@font/retail_sans" />
                     </LinearLayout>
 
                     <Space

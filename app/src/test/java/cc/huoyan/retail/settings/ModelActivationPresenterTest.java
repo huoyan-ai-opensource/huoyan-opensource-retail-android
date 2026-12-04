@@ -1,5 +1,6 @@
 package cc.huoyan.retail.settings;
 
+import cc.huoyan.retail.R;
 import cc.huoyan.retail.testing.QueuedExecutor;
 import cc.huoyan.sdk.client.HuoyanSdkClient;
 import cc.huoyan.sdk.client.model.*;
@@ -30,7 +31,7 @@ public class ModelActivationPresenterTest {
         /**
          * 被测会话。
          */
-        final ModelActivationPresenter session = new ModelActivationPresenter(worker, ui, this);
+        final ModelActivationPresenter session = new ModelActivationPresenter(worker, ui, this, String::valueOf);
         /**
          * 服务端返回的动态列表。
          */
@@ -203,6 +204,9 @@ public class ModelActivationPresenterTest {
             f.choose();
             assertEquals(ModelActivationPresenter.Stage.FINISHED, f.session.stage);
             assertNotEquals(0, f.session.result.getCode());
+            assertEquals(models == null ? String.valueOf(R.string.activation_models_failed_retry)
+                            : models.getCode() != 0 ? "unavailable" : String.valueOf(R.string.activation_models_empty),
+                    f.session.result.getReason());
             assertEquals(0, f.writes);
             f.session.consumed();
             assertEquals(ModelActivationPresenter.Stage.INPUT, f.session.stage);
@@ -309,6 +313,7 @@ public class ModelActivationPresenterTest {
             f.session.select("arbitrary-B");
             f.complete();
             assertEquals(HuoyanSdkClient.RESULT_UNKNOWN, f.session.result.getCode());
+            assertEquals(String.valueOf(R.string.activation_result_unknown), f.session.result.getReason());
             assertEquals(1, f.writes);
             assertEquals(0, f.worker.pending());
         }

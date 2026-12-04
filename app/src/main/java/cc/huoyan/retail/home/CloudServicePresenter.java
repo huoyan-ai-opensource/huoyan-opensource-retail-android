@@ -71,7 +71,7 @@ final class CloudServicePresenter {
     /**
      * 可执行操作；识别库同步为云端图片下载学习，不做备份恢复。
      */
-    enum Action {BIND, ENABLE, GOODS, IMAGES}
+    enum Action {BIND, ENABLE, DISABLE, GOODS, IMAGES}
 
     /**
      * 当前弹窗视图，关闭后释放。
@@ -168,10 +168,11 @@ final class CloudServicePresenter {
     }
 
     /**
-     * 用户确认后提交一次操作；开启和同步均要求已经读取到真实状态。
+     * 用户确认后提交一次操作；开关和同步均要求已经读取到真实状态。
      */
     void run(Action requested, String input) {
         if (disposed || busy || (requested == Action.ENABLE && !Boolean.FALSE.equals(enabled))
+                || (requested == Action.DISABLE && !Boolean.TRUE.equals(enabled))
                 || ((requested == Action.GOODS || requested == Action.IMAGES) && !Boolean.TRUE.equals(enabled)))
             return;
         busy = true;

@@ -77,7 +77,7 @@
                 android:textColor="#293A51"
                 android:fontFamily="@font/retail_sans"
                 android:includeFontPadding="false"
-                android:text="@string/land_sdk_save_first"
+                android:text="@string/land_connection_untested"
                 android:id="@+id/sdkLocalStatus"
                 android:layout_marginTop="@dimen/dp_6" />
 
@@ -215,14 +215,11 @@
                     android:layout_weight="1"
                     android:layout_marginVertical="@dimen/dp_4">
 
-                    <ListView
+                    <androidx.recyclerview.widget.RecyclerView
                         android:id="@+id/wsResults"
                         android:layout_width="match_parent"
                         android:layout_height="match_parent"
-                        android:divider="@android:color/transparent"
-                        android:dividerHeight="@dimen/dp_3"
-                        android:choiceMode="singleChoice"
-                        android:listSelector="@android:color/transparent" />
+                        android:clipToPadding="false" />
 
                     <TextView
                         android:layout_width="match_parent"

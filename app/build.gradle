@@ -121,9 +121,10 @@ android {
 def localizedAppNameDir = layout.buildDirectory.dir('generated/localizedAppName')
 def generateLocalizedAppName = tasks.register('generateLocalizedAppName') {
     inputs.property('versionName', appVersionName)
+    inputs.property('englishBrandName', 'FireEyes')
     outputs.dir(localizedAppNameDir)
     doLast {
-        ['values': "fieryeyes Recognition v${appVersionName}",
+        ['values': "FireEyes Recognition Client v${appVersionName}",
          'values-zh': "火眼识别客户端v${appVersionName}"].each { folder, label ->
             def resDir = new File(localizedAppNameDir.get().asFile, folder)
             resDir.mkdirs()

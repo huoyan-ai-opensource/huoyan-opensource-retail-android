@@ -1,5 +1,6 @@
 package cc.huoyan.retail.settings;
 
+import cc.huoyan.retail.R;
 import cc.huoyan.sdk.client.HuoyanSdkClient;
 import cc.huoyan.sdk.client.model.BaseResult;
 import cc.huoyan.sdk.client.model.LicenseModel;
@@ -8,6 +9,7 @@ import cc.huoyan.sdk.client.model.LicenseModels;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.Executor;
+import java.util.function.IntFunction;
 
 /**
  * 激活与切换的同一会话；所有状态在主线程访问，提交后不自动重放写操作。
@@ -83,6 +85,10 @@ final class ModelActivationPresenter {
      */
     private final Data data;
     /**
+     * 由宿主注入当前语言的本地错误文案，不持有 Android 页面。
+     */
+    private final IntFunction<String> text;
+    /**
      * 当前可见视图。
      */
     private View view;
@@ -122,10 +128,11 @@ final class ModelActivationPresenter {
     /**
      * 注入执行器与数据源。
      */
-    ModelActivationPresenter(Executor worker, Executor ui, Data data) {
+    ModelActivationPresenter(Executor worker, Executor ui, Data data, IntFunction<String> text) {
         this.worker = worker;
         this.ui = ui;
         this.data = data;
+        this.text = text;
     }
 
     /**
@@ -194,7 +201,7 @@ final class ModelActivationPresenter {
             try {
                 options = data.query(input, switchRequest);
             } catch (RuntimeException error) {
-                options = new Options(null, new LicenseModels(-1, "读取模型列表失败", null));
+                options = new Options(null, new LicenseModels(-1, text.apply(R.string.activation_models_failed), null));
             }
             Options snapshot = options;
             ui.execute(() -> {
@@ -202,16 +209,16 @@ final class ModelActivationPresenter {
                 LicenseModels reply = snapshot == null ? null : snapshot.result;
                 if (reply == null || reply.getCode() != 0) {
                     finish(new BaseResult(reply == null ? -1 : reply.getCode(),
-                            reply == null ? "读取模型列表失败，请重试" : reply.getReason()));
+                            reply == null ? text.apply(R.string.activation_models_failed_retry) : reply.getReason()));
                     return;
                 }
                 if (reply.getModels().isEmpty()) {
-                    finish(new BaseResult(-1, "暂无可选模型"));
+                    finish(new BaseResult(-1, text.apply(R.string.activation_models_empty)));
                     return;
                 }
                 for (LicenseModel model : reply.getModels()) {
                     if (model == null || blank(model.getModelCode()) || blank(model.getModelName())) {
-                        finish(new BaseResult(-1, "模型列表信息不完整，请重试"));
+                        finish(new BaseResult(-1, text.apply(R.string.activation_models_incomplete)));
                         return;
                     }
                 }
@@ -260,10 +267,10 @@ final class ModelActivationPresenter {
             try {
                 reply = data.activate(activationCode, modelCode);
             } catch (RuntimeException error) {
-                reply = new BaseResult(HuoyanSdkClient.RESULT_UNKNOWN, "操作结果未知，请查看当前模型后再操作");
+                reply = new BaseResult(HuoyanSdkClient.RESULT_UNKNOWN, text.apply(R.string.activation_result_unknown));
             }
             BaseResult receipt = reply == null ? new BaseResult(HuoyanSdkClient.RESULT_UNKNOWN,
-                    "操作结果未知，请查看当前模型后再操作") : reply;
+                    text.apply(R.string.activation_result_unknown)) : reply;
             ui.execute(() -> {
                 if (request == generation) finish(receipt);
             });

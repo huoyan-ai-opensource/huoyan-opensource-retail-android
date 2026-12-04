@@ -9,6 +9,8 @@ import android.util.Log;
 import com.google.gson.reflect.TypeToken;
 
 import cc.huoyan.retail.RetailApplication;
+import cc.huoyan.retail.R;
+import cc.huoyan.retail.common.LocalizedText;
 import cc.huoyan.retail.device.camera.CameraConfigEntity;
 import cc.huoyan.retail.device.camera.RecognizeAreaEntity;
 import cc.huoyan.retail.common.GsonUtil;
@@ -469,7 +471,7 @@ public class SPManager {
      */
     public void saveBinding(cc.huoyan.sdk.client.model.BindingResult binding, long generation) {
         if (binding == null || !binding.hasBindingScope()) {
-            throw new IllegalArgumentException("只允许保存完整的成功绑定回执");
+            throw new IllegalArgumentException(LocalizedText.get(R.string.sdk_binding_invalid));
         }
         sharedPreferences.edit()
                 .putString(SP_SDK_BIND_ACCOUNT, binding.getAccountId())

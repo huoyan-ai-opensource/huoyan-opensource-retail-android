@@ -39,8 +39,8 @@
     <string name="land_runtime_logs">运行日志</string>
     <string name="land_download_sdk">下载并安装</string>
     <string name="land_install_sdk">获取 SDK</string>
-    <string name="land_sdk_aidl">本机</string>
-    <string name="land_sdk_ws">局域网</string>
+    <string name="land_sdk_aidl">本机 AIDL</string>
+    <string name="land_sdk_ws">局域网 WS</string>
     <string name="land_sdk_device_ip">SDK 设备 IP</string>
     <string name="land_sdk_ip_hint">192.168.1.100</string>
     <string name="land_sdk_ip_help">输入 IP，或从右侧列表选择设备。</string>

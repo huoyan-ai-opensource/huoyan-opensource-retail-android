@@ -28,8 +28,8 @@
     <string name="printer_connecting">Connecting to printer. Please wait.</string>
     <string name="printer_connect_timeout">Connection timed out. Check the printer type and device, then retry.</string>
     <string name="printer_selection_saved">Printer configuration changed. Test the connection.</string>
-    <string name="sdk_discovery_empty">Tap LAN discovery to find devices</string>
-    <string name="cloud_not_filled">Not provided</string>
+    <string name="sdk_discovery_empty">Tap Find LAN devices to search the local network.</string>
+    <string name="cloud_not_filled">Not set</string>
     <string name="cloud_shop_address">Address: %1$s</string>
     <string name="cloud_shop_phone">Phone: %1$s</string>
     <string name="cloud_enable_hint">Enable the service to sync cloud products and recognition data.</string>

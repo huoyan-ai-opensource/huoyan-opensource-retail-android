@@ -11,6 +11,8 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import cc.huoyan.retail.BuildConfig;
 import cc.huoyan.retail.RetailApplication;
+import cc.huoyan.retail.R;
+import cc.huoyan.retail.common.LocalizedText;
 import cc.huoyan.retail.common.ui.ToastEx;
 import cc.huoyan.retail.data.SPManager;
 
@@ -185,7 +187,7 @@ public final class CameraController {
      */
     public void selectType(String type) {
         if (!UVC.equals(type) && !CAMERA2.equals(type))
-            throw new IllegalArgumentException("未知相机类型");
+            throw new IllegalArgumentException(LocalizedText.get(R.string.local_camera_type_invalid));
         if (type.equals(type())) return;
         halt();
         source = null;
