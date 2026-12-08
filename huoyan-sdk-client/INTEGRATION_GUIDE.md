@@ -2,7 +2,7 @@
 
 简体中文 | [English](INTEGRATION_GUIDE.en.md)
 
-**JAR 版本：2.0.1｜Android API 24+｜Java 11**
+**JAR 版本：2.0.2｜Android API 24+｜Java 11**
 
 火眼 SDK 单独安装，客户端通过 JAR 的 Java 方法调用 SDK。单独提供的零售客户端源码称为“参考客户端”。
 
@@ -58,7 +58,7 @@ dependencies {
 
 ```groovy
 dependencies {
-    implementation files('libs/huoyan-sdk-client-2.0.1.jar')
+    implementation files('libs/huoyan-sdk-client-2.0.2.jar')
     implementation 'org.java-websocket:Java-WebSocket:1.5.2'
     implementation 'com.alibaba:fastjson:1.2.47'
     implementation 'com.squareup.okhttp3:okhttp:4.10.0'
@@ -313,9 +313,9 @@ CertInfo 时间为**秒**，转换为 Java Date 时乘以 `1000L`，按客户端
 
 RGB888 每像素为红、绿、蓝 3 字节，不能有行尾填充，总长度须为 `width × height × 3`；NV21/YUV 需先转换。相机采集和有效区域裁剪由宿主完成。
 
-图像上限为 32 MiB。学习接口会将 JPEG/PNG 解码为 RGB888，解码后也不能超限；AIDL 不能建立大图传输时，回退上限为 RGB 1 MiB、JPEG/PNG 256 KiB，超出会返回 `IMAGE_UNAVAILABLE`。优先使用实际需要的图像区域和尺寸。
+图像上限为 32 MiB。检测、识别和学习统一发送 RGB888；显式传入的 JPEG/PNG 会在客户端解码为原尺寸 RGB888，解码后也不能超限。AIDL 不能建立大图传输时，推理帧仅允许不超过 1 MiB 的 RGB 内联；照片上传的 JPEG/PNG 内联上限仍为 256 KiB，超出会返回 `IMAGE_UNAVAILABLE`。优先使用实际需要的图像区域和尺寸。
 
-`SdkImage` 会复制输入字节；Bitmap 在转换完成前不得被覆盖或回收，JAR 不回收调用方 Bitmap。`client.image(bitmap)` 在 AIDL 下转 RGB888、WS 下转质量参数为 90 的 JPEG，转换也应在后台执行。
+`SdkImage` 会复制输入字节；Bitmap 在转换完成前不得被覆盖或回收，JAR 不回收调用方 Bitmap。`client.image(bitmap)` 在 AIDL 和 WS 下都提取原尺寸 RGB888，转换也应在后台执行。JPEG/PNG 仅用于明确的照片上传和反馈，不作为推理传输格式。
 
 建议先把图片旋转到正确方向，以 `rotate=0` 提交。`recognize(image, rotate)` 仅接受 0/90/180/270；使用非零旋转时需核对返回框在预览图片上的位置。
 
@@ -545,7 +545,7 @@ AIDL 调用没有可强制终止的超时；不要将等待结束等同于操作
 
 参考客户端已经配置好 JAR 依赖，不必再按第 2 节重复导入。构建时将 Gradle JDK 设置为 JBR-17，并配置 Android SDK；在源码根目录执行 `bash gradlew :app:assembleDebug`，生成的 APK 位于 `app/build/outputs/apk/`。按第 3.1 节选择本机或远端 SDK 部署，安装客户端后在设置页面确认连接方式。设备选型及相机、秤、打印机接线按实际项目确认。
 
-app 构建使用 `app/src/main/libs/huoyan-sdk-client-2.0.1.jar`，不依赖 SDK module。修改 SDK 源码后，先执行 `bash gradlew :huoyan-sdk-client:updateAppSdkJar` 替换此 JAR（包括内置账号配置），再构建 app。
+app 构建使用 `app/src/main/libs/huoyan-sdk-client-2.0.2.jar`，不依赖 SDK module。修改 SDK 源码后，先执行 `bash gradlew :huoyan-sdk-client:updateAppSdkJar` 替换此 JAR（包括内置账号配置），再构建 app。
 
 以下 Java 路径相对于 `app/src/main/java/cc/huoyan/retail/`。
 
@@ -594,7 +594,7 @@ app 构建使用 `app/src/main/libs/huoyan-sdk-client-2.0.1.jar`，不依赖 SDK
 | 方法 | 返回 | 关键点 |
 | --- | --- | --- |
 | `image(byte[] rgb, int width, int height)` | `SdkImage` | 复制 RGB888 字节作为本次图片 |
-| `image(Bitmap bitmap)` | `SdkImage` | AIDL RGB888、WS JPEG90 |
+| `image(Bitmap bitmap)` | `SdkImage` | AIDL 与 WS 均为 RGB888 |
 | `jpegImage(Bitmap bitmap)` | `SdkImage` | JPEG90 |
 | `photoImage(byte[] bytes, int format)` | `SdkImage` | JPEG/PNG，未知尺寸 |
 | `detect(SdkImage)` / `detect(Bitmap)` | `DetectResult` | 只有检测框，不识别类别 |

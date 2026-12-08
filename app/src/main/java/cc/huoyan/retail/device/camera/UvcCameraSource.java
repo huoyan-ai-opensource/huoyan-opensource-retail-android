@@ -65,7 +65,7 @@ final class UvcCameraSource implements CameraSource {
         if (preview != null && preview != view) camera.removePreview(preview.getSurfaceTexture());
         preview = view;
         view.setTransform(new android.graphics.Matrix());
-        camera.addListener("camera_source", frame -> callback.frame(frame.getNv(), frame.getWidth(), frame.getHeight()));
+        camera.addListener("camera_source", frame -> callback.frame(frame.getRgb(), frame.getWidth(), frame.getHeight()));
         camera.setErrorListener(callback::error);
         if (camera.isCameraOpen()) {
             camera.cameraPreview(view);

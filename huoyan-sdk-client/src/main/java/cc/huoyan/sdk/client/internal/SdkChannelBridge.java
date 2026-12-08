@@ -126,7 +126,7 @@ public interface SdkChannelBridge {
     ImageRequestParcel createImageRequest(byte[] rgbFrame, int width, int height);
 
     /**
-     * 按通道选择识别/检测图像格式：AIDL 提取 RGB888，WS 覆写为 JPEG90。
+     * 两通道的识别/检测图像统一提取 RGB888，避免 JPEG 编码及 SDK 解码。
      * 不改变裁剪位图的尺寸和方向，不接管位图所有权；载体交给同一桥执行调用。
      *
      * @param bitmap 已裁剪并转正的位图

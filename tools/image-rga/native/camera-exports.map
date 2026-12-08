@@ -1,0 +1,7 @@
+{
+    global:
+        Java_cc_huoyan_retail_device_camera_RgaYuvRgbConverter_nativeConvert;
+        Java_cc_huoyan_retail_device_camera_RgaYuvRgbConverter_nativeRelease;
+        JNI_OnUnload;
+    local: *;
+};

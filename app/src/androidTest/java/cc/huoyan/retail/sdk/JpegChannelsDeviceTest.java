@@ -13,7 +13,6 @@ import androidx.test.platform.app.InstrumentationRegistry;
 
 import cc.huoyan.retail.checkout.MainActivity;
 import cc.huoyan.retail.device.camera.CameraFrame;
-import cc.huoyan.retail.device.camera.NV21ToBitmap;
 
 import cc.huoyan.retail.common.FileUtil;
 import cc.huoyan.sdk.client.model.*;
@@ -51,7 +50,6 @@ public class JpegChannelsDeviceTest {
                 .put("recognitionIncludesHash", true).put("warmupPerCell", 3).put("measuredPerCell", 24);
         HuoyanSdkClient aidl = HuoyanSdkClient.create(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().getTargetContext(), cc.huoyan.sdk.client.SdkConfig.aidl());
         HuoyanSdkClient ws = HuoyanSdkClient.create(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().getTargetContext(), cc.huoyan.sdk.client.SdkConfig.websocket("ws://" + "127.0.0.1" + ":18086/ws"));
-        NV21ToBitmap converter = new NV21ToBitmap(ins.getTargetContext());
         try {
             MainActivity activity = (MainActivity) ins.startActivitySync(new Intent(ins.getTargetContext(),
                     MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
@@ -64,7 +62,7 @@ public class JpegChannelsDeviceTest {
                 if (frame == null) SystemClock.sleep(100);
             }
             assertNotNull("必须捕获真实 USB 相机帧", frame);
-            byte[] nv21 = Arrays.copyOf(frame.getNv(), frame.getNv().length);
+            byte[] rgb = Arrays.copyOf(frame.getRgb(), frame.getRgb().length);
             int width = frame.getWidth(), height = frame.getHeight();
             Method stop = MainActivity.class.getDeclaredMethod("stopDetect");
             stop.setAccessible(true);
@@ -93,7 +91,7 @@ public class JpegChannelsDeviceTest {
                 assertEquals("READY", status.getSdkState());
                 assertEquals(Boolean.TRUE, status.getModelReady());
             }
-            Bitmap full = converter.nv21ToBitmap(nv21, width, height);
+            Bitmap full = CameraFrame.rgb888(rgb, width, height).toBitmap();
             Bitmap crop = FileUtil.corpRecognizeBitmap(full);
             try {
                 report.put("width", crop.getWidth()).put("height", crop.getHeight());
@@ -105,7 +103,7 @@ public class JpegChannelsDeviceTest {
                 try {
                     assertEquals(SdkImage.FORMAT_JPEG, a.getFormat());
                     byte[] actual = a.getBytes();
-                    assertArrayEquals("两个通道必须发送相同的 JPEG 字节", w.getBytes(), actual);
+                    assertArrayEquals("两通道的显式 JPEG 编码结果必须一致", w.getBytes(), actual);
                     Bitmap decoded = BitmapFactory.decodeByteArray(actual, 0, actual.length);
                     assertNotNull(decoded);
                     assertEquals(crop.getWidth(), decoded.getWidth());
@@ -131,7 +129,7 @@ public class JpegChannelsDeviceTest {
                     SdkImage image = null;
                     long start = System.nanoTime();
                     try {
-                        bitmap = converter.nv21ToBitmap(nv21, width, height);
+                        bitmap = CameraFrame.rgb888(rgb, width, height).toBitmap();
                         cropped = FileUtil.corpRecognizeBitmap(bitmap);
                         long prepared = System.nanoTime();
                         if ("jpeg90".equals(parts[1])) image = bridge.jpegImage(cropped);
@@ -173,7 +171,9 @@ public class JpegChannelsDeviceTest {
                                         .put("right", box.getX() + box.getW()).put("bottom", box.getY() + box.getH())
                                         .put("score", box.getScore()));
                         }
+                        // cell 标记客户端入参，推理发往 SDK 时两种入参均为 RGB888。
                         JSONObject sample = new JSONObject().put("round", round).put("cell", cell)
+                                .put("wireFormat", "rgb888")
                                 .put("prepareMs", ms(prepared - start)).put("encodeMs", ms(encoded - prepared))
                                 .put("callMs", ms(returned - encoded)).put("encodeAndCallMs", ms(returned - prepared))
                                 .put("totalMs", ms(returned - start)).put("bytes", bytes)
@@ -191,7 +191,6 @@ public class JpegChannelsDeviceTest {
         } finally {
             aidl.close();
             ws.close();
-            converter.release();
             try (FileOutputStream out = new FileOutputStream(new File(dir, "results.json"))) {
                 out.write(report.toString(2).getBytes(java.nio.charset.StandardCharsets.UTF_8));
             }

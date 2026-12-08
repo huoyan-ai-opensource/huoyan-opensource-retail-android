@@ -321,15 +321,7 @@ public final class WsSdkBridge implements SdkChannelBridge {
     }
 
     /**
-     * 识别和检测默认从裁剪位图直接编码 JPEG90，减少 WS 传输字节数。
-     */
-    @Override
-    public ImageRequestParcel createImageRequest(android.graphics.Bitmap bitmap) {
-        return createJpegImageRequest(bitmap);
-    }
-
-    /**
-     * 构造 WS 图像载体：保留 RGB888 兼容契约。
+     * 构造 WS 检测、识别及学习共用的 RGB888 图像载体。
      */
     @Override
     public ImageRequestParcel createImageRequest(byte[] rgbFrame, int width, int height) {

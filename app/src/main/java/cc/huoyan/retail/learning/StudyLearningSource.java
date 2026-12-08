@@ -3,7 +3,6 @@ package cc.huoyan.retail.learning;
 import cc.huoyan.retail.goods.SdkClassMapping;
 import cc.huoyan.sdk.client.samples.LearnedImagePages;
 
-import static cc.huoyan.retail.common.FileUtil.corpRecognizeBitmap;
 import static cc.huoyan.retail.common.FileUtil.cropBitmap;
 import static cc.huoyan.retail.common.FileUtil.saveBitmapToExternalStorage;
 
@@ -16,7 +15,7 @@ import android.util.Log;
 import cc.huoyan.retail.BuildConfig;
 import cc.huoyan.retail.R;
 import cc.huoyan.retail.data.*;
-import cc.huoyan.retail.device.camera.NV21ToBitmap;
+import cc.huoyan.retail.device.camera.CameraFrame;
 import cc.huoyan.retail.diagnostics.Logger;
 import cc.huoyan.retail.common.FileUtil;
 import cc.huoyan.retail.common.IOThreadHelper;
@@ -49,17 +48,12 @@ final class StudyLearningSource implements StudyPresenter.Source {
      * 应用 Context，不延长学习页生命周期。
      */
     private final Context context;
-    /**
-     * 学习帧专用转换器，不与预览线程共享可变缓冲。
-     */
-    private final NV21ToBitmap converter;
 
     /**
      * 将宿主 Context 收敛为应用级资源。
      */
     StudyLearningSource(Context context) {
         this.context = context.getApplicationContext();
-        converter = new NV21ToBitmap(this.context);
     }
 
     /**
@@ -68,7 +62,6 @@ final class StudyLearningSource implements StudyPresenter.Source {
     @Override
     public StudyPresenter.Capture capture(byte[] captureBytes, int captureWidth, int captureHeight,
                                           GoodsEntity captureGoods, BooleanSupplier active) throws Exception {
-        Bitmap fullBitmap = null;
         Bitmap cropBitmap = null;
         List<StudyPicEntity> learnedPics = new ArrayList<>();
         try {
@@ -83,10 +76,10 @@ final class StudyLearningSource implements StudyPresenter.Source {
             if (!bridge.isConnected()) {
                 throw new IllegalStateException(context.getString(R.string.sdk_error_not_connected));
             }
-            fullBitmap = converter.nv21ToBitmap(captureBytes, captureWidth, captureHeight);
-            cropBitmap = corpRecognizeBitmap(fullBitmap);
-            // JAR 统一编码，客户端仅负责相机与裁剪坐标。
-            SdkImage batchRequest = SdkImage.rgb888(cropBitmap);
+            CameraFrame frame = CameraFrame.rgb888(captureBytes, captureWidth, captureHeight);
+            CameraFrame cropped = frame.crop(FileUtil.recognizeArea(captureWidth, captureHeight));
+            // 直接使用点击时冻结的 RGB 帧，学习前不再经过 Bitmap 往返。
+            SdkImage batchRequest = SdkImage.rgb888(cropped.getRgb(), cropped.getWidth(), cropped.getHeight());
             if (batchRequest == null) {
                 throw new IllegalStateException(context.getString(R.string.study_image_failed));
             }
@@ -106,8 +99,15 @@ final class StudyLearningSource implements StudyPresenter.Source {
                 throw new IllegalStateException(context.getString(R.string.study_no_learnable_detection));
             }
 
-            for (ItemLearnBox box : learnedBoxes) {
-                saveLearnedThumbnail(cropBitmap, captureGoods.getPlu(), box);
+            // Bitmap 只为保存已成功学习的小图创建，不阻塞模型输入准备。
+            try {
+                cropBitmap = cropped.toBitmap();
+                for (ItemLearnBox box : learnedBoxes) {
+                    saveLearnedThumbnail(cropBitmap, captureGoods.getPlu(), box);
+                }
+            } catch (RuntimeException | OutOfMemoryError thumbnailFailure) {
+                // SDK 已返回 UID；可选本地缩略图失败不能触发再次学习或丢失成功回执。
+                Log.w(LOG_TAG, "学习成功，本地缩略图生成失败", thumbnailFailure);
             }
             SdkGoodsImages.invalidate();
             java.util.Map<Long, String> imageUrls = new java.util.HashMap<>();
@@ -143,13 +143,7 @@ final class StudyLearningSource implements StudyPresenter.Source {
                     + (captureGoods == null ? "null" : captureGoods.getPlu()) + " reason=" + error.getMessage());
             throw error;
         } finally {
-            // 全尺寸裁剪可能与原图同实例，避免重复回收。
-            if (cropBitmap != null && cropBitmap != fullBitmap) {
-                cropBitmap.recycle();
-            }
-            if (fullBitmap != null) {
-                fullBitmap.recycle();
-            }
+            if (cropBitmap != null) cropBitmap.recycle();
         }
     }
 
@@ -262,10 +256,9 @@ final class StudyLearningSource implements StudyPresenter.Source {
     }
 
     /**
-     * 串行队列完成全部写入后释放 RenderScript 资源。
+     * RGB 帧由每个任务独占，不再持有需要释放的转换器。
      */
     @Override
     public void close() {
-        converter.release();
     }
 }

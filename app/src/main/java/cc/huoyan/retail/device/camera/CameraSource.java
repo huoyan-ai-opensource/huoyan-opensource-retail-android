@@ -11,9 +11,9 @@ interface CameraSource {
      */
     interface Callback {
         /**
-         * 像素已转正，尺寸与预览坐标一致。
+         * 紧凑 RGB888 已转正，尺寸与预览坐标一致；后端交付后不再修改。
          */
-        void frame(byte[] nv21, int width, int height);
+        void frame(byte[] rgb, int width, int height);
 
         /**
          * 打开失败或连接中断。

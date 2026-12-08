@@ -162,7 +162,7 @@ public class ScanWechatQRCodeDialog extends DialogFragment implements QrScanPres
         if (width != previewImageWidth || height != previewImageHeight)
             updatePreviewBounds(width, height);
         CameraFrame frame = latestFrame;
-        return cameraController.isCurrent(frame) ? new QrNv21Frame(frame) : null;
+        return cameraController.isCurrent(frame) ? new QrRgbFrame(frame) : null;
     }
 
     /**

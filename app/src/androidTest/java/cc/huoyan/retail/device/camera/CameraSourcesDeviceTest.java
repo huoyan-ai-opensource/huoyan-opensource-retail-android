@@ -68,7 +68,7 @@ public class CameraSourcesDeviceTest {
             assertTrue(((TextView) page.findViewById(R.id.cameraType)).getText().toString().contains(
                     CameraController.CAMERA2.equals(type) ? "Camera2" : "UVC"));
             CameraFrame frame = latest.get();
-            assertEquals(frame.getWidth() * frame.getHeight() * 3 / 2, frame.getNv().length);
+            assertEquals(frame.getWidth() * frame.getHeight() * 3, frame.getRgb().length);
             saveFrame(frame, "frame");
             savePreview("preview");
             saveScreen("screen");
@@ -134,13 +134,11 @@ public class CameraSourcesDeviceTest {
      * 保存规范化分析帧，供与预览截图逐项比对。
      */
     private void saveFrame(CameraFrame frame, String name) throws Exception {
-        NV21ToBitmap converter = new NV21ToBitmap(ins.getTargetContext());
-        Bitmap bitmap = converter.nv21ToBitmap(frame.getNv(), frame.getWidth(), frame.getHeight());
+        Bitmap bitmap = frame.toBitmap();
         try {
             save(bitmap, name);
         } finally {
             bitmap.recycle();
-            converter.release();
         }
     }
 
@@ -192,17 +190,10 @@ public class CameraSourcesDeviceTest {
         await("SDK 连接", client::isConnected, 20000);
         assertEquals("SDK 初始化", 0, client.initialize().getCode());
         assertEquals("SDK 状态", 0, client.getStatus().getCode());
-        NV21ToBitmap converter = new NV21ToBitmap(ins.getTargetContext());
-        Bitmap bitmap = converter.nv21ToBitmap(frame.getNv(), frame.getWidth(), frame.getHeight());
-        try {
-            SdkImage image = SdkImage.rgb888(bitmap);
-            assertEquals("真实帧检测", 0, client.detect(image).getCode());
-            assertEquals("真实帧识别", 0, client.recognize(image).getCode());
-            android.util.Log.i("CameraSourcesDeviceTest", "[Biz] camera_sdk=passed source=" + CameraController.getInstance().type());
-        } finally {
-            bitmap.recycle();
-            converter.release();
-        }
+        SdkImage image = SdkImage.rgb888(frame.getRgb(), frame.getWidth(), frame.getHeight());
+        assertEquals("真实帧检测", 0, client.detect(image).getCode());
+        assertEquals("真实帧识别", 0, client.recognize(image).getCode());
+        android.util.Log.i("CameraSourcesDeviceTest", "[Biz] camera_sdk=passed source=" + CameraController.getInstance().type());
     }
 
     /**

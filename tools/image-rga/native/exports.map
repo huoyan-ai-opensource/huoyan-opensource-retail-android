@@ -1,0 +1,7 @@
+{
+    global:
+        Java_cc_huoyan_image_RgaImage_nativeConvert;
+        Java_cc_huoyan_image_RgaImage_nativeRelease;
+        JNI_OnUnload;
+    local: *;
+};

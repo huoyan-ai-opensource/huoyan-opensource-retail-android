@@ -2,7 +2,7 @@
 
 [简体中文](INTEGRATION_GUIDE.md) | English
 
-**JAR version: 2.0.1 | Android API 24+ | Java 11**
+**JAR version: 2.0.2 | Android API 24+ | Java 11**
 
 The Huoyan SDK is installed separately. Client applications call the SDK through the JAR's Java methods. The retail application source, provided separately, is called the “reference client.”
 
@@ -58,7 +58,7 @@ To import only the main JAR and let Gradle manage the other dependencies, use:
 
 ```groovy
 dependencies {
-    implementation files('libs/huoyan-sdk-client-2.0.1.jar')
+    implementation files('libs/huoyan-sdk-client-2.0.2.jar')
     implementation 'org.java-websocket:Java-WebSocket:1.5.2'
     implementation 'com.alibaba:fastjson:1.2.47'
     implementation 'com.squareup.okhttp3:okhttp:4.10.0'
@@ -313,9 +313,9 @@ When `Capability.code=0`, use `isDetect()`, `isRecognize()`, `isItemLearn()`, `i
 
 RGB888 uses three bytes per pixel in red, green, blue order, without row padding. Total length must equal `width × height × 3`; convert NV21/YUV first. The host application handles camera capture and region-of-interest cropping.
 
-The image limit is 32 MiB. Learning APIs decode JPEG/PNG into RGB888, and the decoded image must also fit within the limit. If AIDL cannot establish large-image transport, its fallback limits are 1 MiB for RGB and 256 KiB for JPEG/PNG; exceeding them returns `IMAGE_UNAVAILABLE`. Use only the image region and resolution actually required.
+The image limit is 32 MiB. Detection, recognition, and learning send RGB888. Explicit JPEG/PNG inputs are decoded by the client into RGB888 at their original dimensions, and the decoded image must also fit within the limit. If AIDL cannot establish large-image transport, inference frames allow only RGB inline fallback up to 1 MiB; JPEG/PNG photo uploads retain their 256 KiB inline limit. Exceeding these limits returns `IMAGE_UNAVAILABLE`. Use only the image region and resolution actually required.
 
-`SdkImage` copies input bytes. Do not overwrite or recycle a Bitmap before conversion finishes; the JAR does not recycle caller-owned Bitmaps. `client.image(bitmap)` converts to RGB888 for AIDL and JPEG at quality 90 for WS. Perform conversion in the background as well.
+`SdkImage` copies input bytes. Do not overwrite or recycle a Bitmap before conversion finishes; the JAR does not recycle caller-owned Bitmaps. `client.image(bitmap)` extracts RGB888 at the original dimensions for both AIDL and WS. Perform conversion in the background as well. JPEG/PNG remains for explicit photo uploads and feedback rather than inference transport.
 
 Prefer rotating the image to the correct orientation before submitting it with `rotate=0`. `recognize(image, rotate)` accepts only 0/90/180/270. With a nonzero rotation, verify returned box positions against the preview image.
 
@@ -545,7 +545,7 @@ The reference client covers fresh produce, snacks, bakery products, and small-po
 
 The reference client already includes JAR dependencies; do not import them again using section 2. Set the Gradle JDK to JBR-17 and configure the Android SDK. Run `bash gradlew :app:assembleDebug` from the source root; the APK is generated under `app/build/outputs/apk/`. Choose local or remote SDK deployment as described in section 3.1, install the client, and confirm its connection mode in Settings. Confirm device selection and camera, scale, and printer wiring for your project.
 
-The app build uses `app/src/main/libs/huoyan-sdk-client-2.0.1.jar` and does not depend on the SDK module. After modifying SDK source, first run `bash gradlew :huoyan-sdk-client:updateAppSdkJar` to replace this JAR, including its embedded account configuration, then build the app.
+The app build uses `app/src/main/libs/huoyan-sdk-client-2.0.2.jar` and does not depend on the SDK module. After modifying SDK source, first run `bash gradlew :huoyan-sdk-client:updateAppSdkJar` to replace this JAR, including its embedded account configuration, then build the app.
 
 The Java paths below are relative to `app/src/main/java/cc/huoyan/retail/`.
 
@@ -594,7 +594,7 @@ The tables below list the public methods of `HuoyanSdkClient`. Types are in `cc.
 | Method | Returns | Key points |
 | --- | --- | --- |
 | `image(byte[] rgb, int width, int height)` | `SdkImage` | Copy RGB888 bytes for this image |
-| `image(Bitmap bitmap)` | `SdkImage` | RGB888 for AIDL; JPEG90 for WS |
+| `image(Bitmap bitmap)` | `SdkImage` | RGB888 for both AIDL and WS |
 | `jpegImage(Bitmap bitmap)` | `SdkImage` | JPEG90 |
 | `photoImage(byte[] bytes, int format)` | `SdkImage` | JPEG/PNG with unknown dimensions |
 | `detect(SdkImage)` / `detect(Bitmap)` | `DetectResult` | Detection boxes only; no class recognition |

@@ -11,7 +11,6 @@ import androidx.test.platform.app.InstrumentationRegistry;
 
 import cc.huoyan.retail.checkout.MainActivity;
 import cc.huoyan.retail.device.camera.CameraFrame;
-import cc.huoyan.retail.device.camera.NV21ToBitmap;
 import cc.huoyan.retail.common.FileUtil;
 import cc.huoyan.sdk.client.HuoyanSdkClient;
 import cc.huoyan.sdk.client.SdkConfig;
@@ -23,7 +22,6 @@ import org.junit.runner.RunWith;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.util.Arrays;
 
 import static org.junit.Assert.*;
 
@@ -178,7 +176,6 @@ public class JarClientFlowDeviceTest {
         Instrumentation ins = InstrumentationRegistry.getInstrumentation();
         MainActivity activity = (MainActivity) ins.startActivitySync(new Intent(ins.getTargetContext(),
                 MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        NV21ToBitmap converter = new NV21ToBitmap(ins.getTargetContext());
         try {
             Field latest = MainActivity.class.getDeclaredField("latestCameraFrame");
             latest.setAccessible(true);
@@ -189,8 +186,7 @@ public class JarClientFlowDeviceTest {
                 if (frame == null) SystemClock.sleep(100);
             }
             assertNotNull("业务端须提供真实相机帧", frame);
-            byte[] bytes = Arrays.copyOf(frame.getNv(), frame.getNv().length);
-            Bitmap full = converter.nv21ToBitmap(bytes, frame.getWidth(), frame.getHeight());
+            Bitmap full = frame.toBitmap();
             Bitmap crop = FileUtil.corpRecognizeBitmap(full);
             try {
                 return crop.copy(Bitmap.Config.ARGB_8888, false);
@@ -209,7 +205,6 @@ public class JarClientFlowDeviceTest {
                     throw new RuntimeException(e);
                 }
             });
-            converter.release();
         }
     }
 }

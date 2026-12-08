@@ -6,6 +6,7 @@ import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Matrix;
 import android.graphics.PointF;
+import android.graphics.Rect;
 import android.media.MediaScannerConnection;
 import android.os.Environment;
 
@@ -95,19 +96,25 @@ public class FileUtil {
     }
 
     public static Bitmap corpRecognizeBitmap(Bitmap originalBitmap) {
+        Rect area = recognizeArea(originalBitmap.getWidth(), originalBitmap.getHeight());
+        return Bitmap.createBitmap(originalBitmap, area.left, area.top, area.width(), area.height());
+    }
+
+    /**
+     * 与位图裁剪共用相同的比例与整数边界；RGB 推理不再为计算区域先创建位图。
+     */
+    public static Rect recognizeArea(int imageWidth, int imageHeight) {
         // 获取 RecognizeArea
         RecognizeAreaEntity recognizeArea = SPManager.getInstance().getRecognizeArea();
         if (recognizeArea == null) {
-            return originalBitmap;
+            return new Rect(0, 0, imageWidth, imageHeight);
         }
 
         List<PointF> points = recognizeArea.getPoints();
         if (points.size() != 4) {
-            return originalBitmap;
+            return new Rect(0, 0, imageWidth, imageHeight);
         }
 
-        int imageWidth = originalBitmap.getWidth();
-        int imageHeight = originalBitmap.getHeight();
         // 计算宽度和高度的缩放比例
         float widthScale = (float) imageWidth / recognizeArea.getWidth();
         float heightScale = (float) imageHeight / recognizeArea.getHeight();
@@ -133,8 +140,9 @@ public class FileUtil {
         top = Math.max(0, top);
         right = Math.min(imageWidth, right);
         bottom = Math.min(imageHeight, bottom);
-        // 裁剪图片
-        return Bitmap.createBitmap(originalBitmap, (int) left, (int) top, (int) (right - left), (int) (bottom - top));
+        // 保持原位图 x/y/width/height 的截断规则，不改变已有识别区域与回执坐标。
+        return new Rect((int) left, (int) top, (int) left + (int) (right - left),
+                (int) top + (int) (bottom - top));
     }
 
     public static float[] invertPoints(RecognitionSelection detectItemEntity, int picWidth, int picHeight) {

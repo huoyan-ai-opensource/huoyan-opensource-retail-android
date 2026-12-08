@@ -24,7 +24,6 @@ import static cc.huoyan.retail.data.SPManager.SP_RECOGNITION_SENSITIVITY_LEVEL;
 import static cc.huoyan.retail.data.SPManager.SP_ACLAS_SCALE_PORT;
 import static cc.huoyan.retail.data.SPManager.SP_SHOP_NAME;
 import static cc.huoyan.retail.data.SPManager.SP_STABLE_RECOGNITION;
-import static cc.huoyan.retail.common.FileUtil.corpRecognizeBitmap;
 import static cc.huoyan.retail.common.FileUtil.cropBitmap;
 import static cc.huoyan.retail.common.FileUtil.invertPoints;
 import static cc.huoyan.retail.common.PermissionUtil.verifyBasePermissions;
@@ -59,12 +58,12 @@ import cc.huoyan.retail.common.ui.BaseActivity;
 import cc.huoyan.retail.device.camera.AutoFitTextureView;
 import cc.huoyan.retail.device.camera.CameraController;
 import cc.huoyan.retail.device.camera.CameraFrame;
-import cc.huoyan.retail.device.camera.NV21ToBitmap;
 import cc.huoyan.retail.config.ModuleConfig;
 import cc.huoyan.retail.data.GoodsEntity;
 import cc.huoyan.retail.device.camera.RecognizeAreaEntity;
 import cc.huoyan.retail.device.scale.AclasWeightSnapshot;
 import cc.huoyan.retail.common.EventBusModel;
+import cc.huoyan.retail.common.FileUtil;
 import cc.huoyan.retail.checkout.RecognitionSelection;
 import cc.huoyan.retail.checkout.CheckoutRecognition;
 import cc.huoyan.retail.device.scale.AclasScaleManager;
@@ -231,7 +230,6 @@ public class MainActivity extends BaseActivity implements CheckoutPresenter.View
      * 页面实例独立的订阅键，旧页面销毁不能移除新订阅。
      */
     private final String cameraListenerKey = getClass().getSimpleName() + "@" + System.identityHashCode(this);
-    private NV21ToBitmap mNv21ToBitmap;
     private MainDrawView drawView;
     /**
      * SDK 已连接且 sdkState=READY、modelReady=true 后才允许发识别。
@@ -314,7 +312,6 @@ public class MainActivity extends BaseActivity implements CheckoutPresenter.View
                 });
 
         surfaceView = findViewById(R.id.surfaceView);
-        mNv21ToBitmap = new NV21ToBitmap(this);
         recognizeStatus = findViewById(R.id.recognizeStatus);
         recognizeIcon = findViewById(R.id.recognizeIcon);
         recognizeText = findViewById(R.id.recognizeText);
@@ -520,9 +517,6 @@ public class MainActivity extends BaseActivity implements CheckoutPresenter.View
         stopDetect();
         recognitionLoop.close();
         replaceStableRecognizeFrame(null);
-        if (mNv21ToBitmap != null) {
-            mNv21ToBitmap.release();
-        }
         cameraController.removeListener(cameraListenerKey);
         CameraController.getInstance().unbind(surfaceView);
     }
@@ -626,33 +620,26 @@ public class MainActivity extends BaseActivity implements CheckoutPresenter.View
         // 上次处理结束后才读取摄像头最新帧，不保留待识别帧队列。
         CameraFrame currentFrame = latestCameraFrame;
         if (!cameraController.isCurrent(currentFrame)) return RecognitionLoop.Outcome.IDLE;
-        if (currentFrame == null || currentFrame.getNv() == null
-                || currentFrame.getWidth() <= 0 || currentFrame.getHeight() <= 0) {
-            return RecognitionLoop.Outcome.IDLE;
-        }
         if (requestedFrame == currentFrame) return RecognitionLoop.Outcome.IDLE;
         return processDetectFrame(currentFrame, () -> isCurrent.getAsBoolean() && cameraController.isCurrent(currentFrame));
     }
 
     private RecognitionLoop.Outcome processDetectFrame(CameraFrame currentFrame, BooleanSupplier isCurrent) {
         long frameStartAt = SystemClock.elapsedRealtime();
-        Bitmap bitmap = null;
-        Bitmap cropBitmap = null;
         if (presenter.state().recognitionLocked || !presenter.state().recognitionActive) {
             return RecognitionLoop.Outcome.IDLE;
         }
         try {
-            bitmap = mNv21ToBitmap.nv21ToBitmap(currentFrame.getNv(), currentFrame.getWidth(), currentFrame.getHeight());
-            long convertedAt = SystemClock.elapsedRealtime();
-            cropBitmap = corpRecognizeBitmap(bitmap);
+            CameraFrame cropped = currentFrame.crop(FileUtil.recognizeArea(
+                    currentFrame.getWidth(), currentFrame.getHeight()));
             long croppedAt = SystemClock.elapsedRealtime();
             if (BuildConfig.DEBUG) {
                 Log.d(LOG_TAG, "[Biz] recognize_prepare_timing frame=" + frameStartAt
-                        + " convertMs=" + (convertedAt - frameStartAt)
-                        + " cropMs=" + (croppedAt - convertedAt)
+                        + " format=rgb888 cameraConverted=true"
+                        + " cropMs=" + (croppedAt - frameStartAt)
                         + " prepareMs=" + (SystemClock.elapsedRealtime() - croppedAt));
             }
-            RecognitionLoop.Outcome outcome = sendDetectRequest(cropBitmap, bitmap, frameStartAt, isCurrent);
+            RecognitionLoop.Outcome outcome = sendDetectRequest(cropped, currentFrame, frameStartAt, isCurrent);
             // 未就绪或已失效的帧没有发出请求，不提前标记为已消费。
             if (outcome != RecognitionLoop.Outcome.IDLE) requestedFrame = currentFrame;
             return outcome;
@@ -667,31 +654,26 @@ public class MainActivity extends BaseActivity implements CheckoutPresenter.View
                 }
             }
             return RecognitionLoop.Outcome.ERROR;
-        } finally {
-            recycleBitmap(cropBitmap);
-            if (bitmap != cropBitmap) {
-                recycleBitmap(bitmap);
-            }
         }
     }
 
     /**
      * 识别请求发送（迁移 SDK 2.0 通道 recognize，AIDL/WS
-     * 双通道同语义）：图像载体由当前桥构造，WS 可直接从裁剪位图编码 JPEG，
+     * 双通道同语义）：图像载体直接使用相机交付的 RGB888，
      * AIDL 使用共享内存或小图内联；回执同步
      * 直接组合 JAR 回执与页面选择状态后进入锁定/刷新链路
-     * （{@link #handleDetectSuccess}）。rotate=0：NV21→Bitmap 帧已转正，v1 JPEG
-     * 链路同样不带旋转。通道未连接/在途断线/载体构造失败时丢弃本帧并提示，
+     * （{@link #handleDetectSuccess}）。rotate=0：相机 RGB 帧已转正。
+     * 通道未连接/在途断线/载体构造失败时丢弃本帧并提示，
      * <b>不回退 WS v1 旧链路</b>（阶段 F 决策）。同步阻塞调用（AIDL Binder 事务/
      * WS future 等待），在 recognitionLoop 单线程执行，新帧事件合并后取最新帧续发；
      * 错误暂停续发，停止或重启后的旧回执丢弃。
      *
-     * @param cropBitmap   识别区裁剪位图；编码后尺寸和方向不变
-     * @param sourceBitmap 完整预览帧（识别预览/反馈抓图用，可 null）
+     * @param cropped      识别区域的 RGB 帧；尺寸和方向不变
+     * @param source       同一次采集的完整 RGB 帧，仅有结果时生成展示位图
      * @param frameStartAt 帧处理起始时间（耗时打点）
      */
-    private RecognitionLoop.Outcome sendDetectRequest(Bitmap cropBitmap,
-                                                      Bitmap sourceBitmap, long frameStartAt, BooleanSupplier isCurrent) {
+    private RecognitionLoop.Outcome sendDetectRequest(CameraFrame cropped,
+                                                      CameraFrame source, long frameStartAt, BooleanSupplier isCurrent) {
         if (!isCurrent.getAsBoolean() || presenter.state().recognitionLocked || !presenter.state().recognitionActive) {
             return RecognitionLoop.Outcome.IDLE;
         }
@@ -716,9 +698,9 @@ public class MainActivity extends BaseActivity implements CheckoutPresenter.View
             });
             return RecognitionLoop.Outcome.ERROR;
         }
-        int frameWidth = cropBitmap.getWidth();
-        int frameHeight = cropBitmap.getHeight();
-        RecognizeResult result = bridge.recognize(cropBitmap);
+        int frameWidth = cropped.getWidth();
+        int frameHeight = cropped.getHeight();
+        RecognizeResult result = bridge.recognize(bridge.image(cropped.getRgb(), frameWidth, frameHeight));
         if (BuildConfig.DEBUG) Log.d(LOG_TAG, "[Biz] recognize_response=" + result);
         // 回执守卫（对齐 v1 SDK_DETECT 分支）：称重会话已结束的迟到回执丢弃；
         // 已锁定稳定结果（含 debug 注入）时后续回执不再覆盖
@@ -771,8 +753,7 @@ public class MainActivity extends BaseActivity implements CheckoutPresenter.View
         long mapStartedAt = SystemClock.elapsedRealtime();
         CheckoutRecognition response = new CheckoutRecognition(result);
         long mappedAt = SystemClock.elapsedRealtime();
-        Bitmap responseFrame = sourceBitmap == null || result.getItems().isEmpty() ? null : sourceBitmap.copy(
-                sourceBitmap.getConfig() == null ? Bitmap.Config.ARGB_8888 : sourceBitmap.getConfig(), false);
+        Bitmap responseFrame = source == null || result.getItems().isEmpty() ? null : source.toBitmap();
         long postedAt = SystemClock.elapsedRealtime();
         postMainHandler(() -> {
             long dispatchedAt = SystemClock.elapsedRealtime();

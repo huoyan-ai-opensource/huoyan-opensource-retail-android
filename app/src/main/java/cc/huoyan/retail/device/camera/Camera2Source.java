@@ -17,7 +17,6 @@ import android.os.Looper;
 import android.util.Size;
 import android.view.Surface;
 
-import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -47,6 +46,10 @@ final class Camera2Source implements CameraSource {
      * 当前像素转换线程，停止时退出。
      */
     private HandlerThread worker;
+    /**
+     * 当前采集会话独占的平面转 RGB 后端，停止后在同一采集线程释放。
+     */
+    private RgaYuvRgbConverter frameConverter;
     /**
      * 当前硬件句柄。
      */
@@ -221,9 +224,11 @@ final class Camera2Source implements CameraSource {
             surface = new Surface(view.getSurfaceTexture());
             worker = new HandlerThread("Camera2Frames");
             worker.start();
+            final RgaYuvRgbConverter converter = new RgaYuvRgbConverter();
+            frameConverter = converter;
             reader = ImageReader.newInstance(size.width, size.height, ImageFormat.YUV_420_888, 3);
             final int angle = rotation;
-            reader.setOnImageAvailableListener(input -> receive(input, token, angle, target), new Handler(worker.getLooper()));
+            reader.setOnImageAvailableListener(input -> receive(input, token, angle, target, converter), new Handler(worker.getLooper()));
             starting = true;
             manager.openCamera(cameraId, new CameraDevice.StateCallback() {
                 /** 过期设备立即关闭，当前设备创建捕获会话。 */
@@ -303,28 +308,21 @@ final class Camera2Source implements CameraSource {
     /**
      * 工作线程只处理最新帧，所有分支都关闭 Image。
      */
-    private void receive(ImageReader input, int token, int angle, Callback target) {
+    private void receive(ImageReader input, int token, int angle, Callback target, RgaYuvRgbConverter converter) {
+        if (token != generation) return;
         try (Image image = input.acquireLatestImage()) {
             if (image == null || token != generation) return;
-            Image.Plane[] planes = image.getPlanes();
-            ByteBuffer[] buffers = new ByteBuffer[3];
-            int[] rows = new int[3];
-            int[] strides = new int[3];
-            for (int i = 0; i < 3; i++) {
-                buffers[i] = planes[i].getBuffer();
-                rows[i] = planes[i].getRowStride();
-                strides[i] = planes[i].getPixelStride();
-            }
             Rect crop = image.getCropRect();
-            byte[] nv = YuvFrames.nv21(buffers, rows, strides, crop.left, crop.top, crop.width(), crop.height());
-            nv = YuvFrames.rotate(nv, crop.width(), crop.height(), angle);
+            if ((long) crop.width() * crop.height() > CameraFrame.MAX_RGB_PIXELS)
+                throw new IllegalArgumentException("相机帧超过 RGB888 大小上限");
+            byte[] rgb = converter.toRgb(image.getPlanes(), crop, angle);
             int width = angle % 180 == 0 ? crop.width() : crop.height();
             int height = angle % 180 == 0 ? crop.height() : crop.width();
-            if (mirrored) Nv21Mirror.mirror(nv, width, height);
+            if (mirrored) CameraFrame.mirror(rgb, width, height);
             if (token != generation) return;
             opened = true;
             starting = false;
-            target.frame(nv, width, height);
+            target.frame(rgb, width, height);
         } catch (RuntimeException e) {
             main.post(() -> fail(token, LocalizedText.get(R.string.camera_native_frame_failed,
                     LocalizedText.message(context, e.getMessage()))));
@@ -378,18 +376,29 @@ final class Camera2Source implements CameraSource {
             device.close();
             device = null;
         }
-        if (reader != null) {
-            reader.close();
-            reader = null;
-        }
+        ImageReader retiredReader = reader;
+        reader = null;
+        if (retiredReader != null) retiredReader.setOnImageAvailableListener(null, null);
         if (surface != null) {
             surface.release();
             surface = null;
         }
-        if (worker != null) {
-            worker.quitSafely();
-            worker = null;
-        }
+        RgaYuvRgbConverter retiredConverter = frameConverter;
+        frameConverter = null;
+        HandlerThread retiredWorker = worker;
+        worker = null;
+        Runnable releaseFrames = () -> {
+            // ImageReader.close 会关闭已获取的 Image，必须等原生层读完其平面。
+            try {
+                if (retiredReader != null) retiredReader.close();
+            } finally {
+                if (retiredConverter != null) retiredConverter.close();
+            }
+        };
+        Looper frameLooper = retiredWorker == null ? null : retiredWorker.getLooper();
+        if (frameLooper == null || !new Handler(frameLooper).post(releaseFrames))
+            releaseFrames.run();
+        if (retiredWorker != null) retiredWorker.quitSafely();
     }
 
     /**

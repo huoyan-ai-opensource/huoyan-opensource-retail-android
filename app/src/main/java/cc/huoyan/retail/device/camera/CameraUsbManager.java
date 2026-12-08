@@ -217,17 +217,20 @@ public class CameraUsbManager {
                 mCameraHelper.addSurface(mCameraView.getSurfaceTexture(), false);
             }
             mCameraHelper.setFrameCallback(frame -> {
-
-                byte[] nv21 = new byte[frame.remaining()];
-                frame.get(nv21, 0, nv21.length);
-                if (mirrorEnabled) Nv21Mirror.mirror(nv21, size.width, size.height);
+                if (frame == null || size == null || size.width <= 0 || size.height <= 0) return;
+                long pixels = (long) size.width * size.height;
+                if (pixels > CameraFrame.MAX_RGB_PIXELS || frame.remaining() < pixels * 3) return;
+                // UVC 在回调内提供 RGB888；复制后独占，不能在回调返回后继续借用原生缓冲。
+                byte[] rgb = new byte[(int) pixels * 3];
+                frame.duplicate().get(rgb);
+                if (mirrorEnabled) CameraFrame.mirror(rgb, size.width, size.height);
                 listenerMap.forEach(new BiConsumer<String, CameraUsbManagerListener>() {
                     @Override
                     public void accept(String s, CameraUsbManagerListener listener) {
-                        listener.onFrame(new CameraUsbEntity(nv21, size.width, size.height));
+                        listener.onFrame(new CameraUsbEntity(rgb, size.width, size.height));
                     }
                 });
-            }, UVCCamera.PIXEL_FORMAT_NV21);
+            }, UVCCamera.PIXEL_FORMAT_RGB);
 
             if (cameraStateListener != null) {
                 cameraStateListener.onConnect(currentCameraId);

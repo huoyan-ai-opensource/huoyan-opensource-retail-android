@@ -4,7 +4,6 @@ import cc.huoyan.sdk.client.HuoyanSdkClient;
 
 import android.graphics.Bitmap;
 import android.graphics.Color;
-import android.os.SharedMemory;
 import android.os.SystemClock;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -27,7 +26,7 @@ import static org.junit.Assert.*;
 @RunWith(AndroidJUnit4.class)
 public class SdkImageFormatDeviceTest {
     /**
-     * AIDL 完整 RGB888 共享内存和 WS JPEG 都能执行 recognize / detect。
+     * AIDL 共享内存和 WS 二进制均使用完整 RGB888 执行 recognize / detect。
      */
     @Test
     public void channelDefaultsReachRealSdk() throws Exception {
@@ -50,28 +49,15 @@ public class SdkImageFormatDeviceTest {
                     for (boolean recognize : new boolean[]{true, false}) {
                         SdkImage image = bridge.image(bitmap);
                         assertNotNull(image);
-                        try {
-                            assertEquals(1076, image.getWidth());
-                            assertEquals(756, image.getHeight());
-                            if (image.getFormat() == SdkImage.FORMAT_RGB888) {
-                                assertEquals(SdkImage.FORMAT_RGB888, image.getFormat());
-                                assertEquals(1076 * 756 * 3, image.getSize());
-                                ByteBuffer bytes = ByteBuffer.wrap(image.getBytes());
-                                {
-                                    for (int i = 0; i < image.getSize(); i += 3) {
-                                        assertEquals(17, bytes.get() & 255);
-                                        assertEquals(119, bytes.get() & 255);
-                                        assertEquals(204, bytes.get() & 255);
-                                    }
-                                }
-                            } else {
-                                assertEquals(SdkImage.FORMAT_JPEG, image.getFormat());
-                                assertEquals(255, image.getBytes()[0] & 255);
-                                assertEquals(216, image.getBytes()[1] & 255);
-                                assertTrue(image.getSize() < 1076 * 756 * 3);
-                            }
-                        } catch (Throwable failure) {
-                            throw failure;
+                        assertEquals(1076, image.getWidth());
+                        assertEquals(756, image.getHeight());
+                        assertEquals(SdkImage.FORMAT_RGB888, image.getFormat());
+                        assertEquals(1076 * 756 * 3, image.getSize());
+                        ByteBuffer bytes = ByteBuffer.wrap(image.getBytes());
+                        while (bytes.hasRemaining()) {
+                            assertEquals(17, bytes.get() & 255);
+                            assertEquals(119, bytes.get() & 255);
+                            assertEquals(204, bytes.get() & 255);
                         }
                         if (recognize) {
                             RecognizeResult result = bridge.recognize(image, 0);

@@ -12,6 +12,9 @@ import cc.huoyan.retail.R;
 import cc.huoyan.retail.common.LocalizedText;
 
 import java.io.ByteArrayOutputStream;
+import java.nio.ByteBuffer;
+
+import cc.huoyan.image.RgaImage;
 
 public class NV21ToBitmap {
 
@@ -37,6 +40,18 @@ public class NV21ToBitmap {
     public synchronized Bitmap nv21ToBitmap(byte[] nv21, int width, int height) {
         if (rs == null)
             throw new IllegalStateException(LocalizedText.get(R.string.local_converter_released));
+        // 保留原尺寸；硬件不可用时继续既有 RenderScript 路径。
+        byte[] rgba = RgaImage.tryRgba(nv21, width, height);
+        if (rgba != null) {
+            Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+            try {
+                bitmap.copyPixelsFromBuffer(ByteBuffer.wrap(rgba));
+                return bitmap;
+            } catch (RuntimeException error) {
+                bitmap.recycle();
+                // 位图接收失败不把半成品交给调用方。
+            }
+        }
         if (inputAllocation == null || inputLength != nv21.length
                 || frameWidth != width || frameHeight != height) {
             releaseAllocations();

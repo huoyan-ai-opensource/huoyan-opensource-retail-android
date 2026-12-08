@@ -98,6 +98,10 @@ public final class SdkChannelManager {
      * JAR 会话拥有连接及切换生命周期。
      */
     private final SdkSession session;
+    /**
+     * 已安排启动只读核验的客户端，避免页面和配置回调重复排队。
+     */
+    private HuoyanSdkClient checkedClient;
 
     /**
      * 装配 JAR 会话；测试工厂不读取 Android 配置。
@@ -172,7 +176,10 @@ public final class SdkChannelManager {
         SdkConfig old = session.getConfig();
         session.configure(channel == Channel.AIDL ? SdkConfig.aidl().withLog(old.getLog())
                 : SdkConfig.websocket(savedEndpoint()).withLog(old.getLog()));
-        if (store instanceof SpChannelStore) SdkGoodsImages.invalidate();
+        if (store instanceof SpChannelStore) {
+            SdkGoodsImages.invalidate();
+            startPersistentConnection();
+        }
     }
 
     /**
@@ -190,6 +197,34 @@ public final class SdkChannelManager {
      */
     public HuoyanSdkClient getClient() {
         return session.getClient();
+    }
+
+    /**
+     * 应用启动即连接当前 SDK；只核验能力和状态，不初始化、激活或学习。
+     * 页面停止观察不影响本连接，故障退避重连仍由 JAR 通道持有。
+     */
+    public synchronized void startPersistentConnection() {
+        HuoyanSdkClient current = session.getClient();
+        current.connect();
+        if (checkedClient == current) return;
+        checkedClient = current;
+        cc.huoyan.retail.common.IOThreadHelper.getInstance().post(() -> {
+            long until = android.os.SystemClock.elapsedRealtime() + 6000;
+            try {
+                while (current == session.getClient() && !current.isConnected()
+                        && android.os.SystemClock.elapsedRealtime() < until) {
+                    Thread.sleep(100);
+                }
+                if (current != session.getClient() || !current.isConnected()) return;
+                current.getCapabilities();
+                if (current == session.getClient()) current.getStatus();
+            } catch (InterruptedException error) {
+                Thread.currentThread().interrupt();
+            } catch (RuntimeException error) {
+                if (BuildConfig.DEBUG)
+                    android.util.Log.d("SdkChannelManager", "SDK 启动只读核验未完成", error);
+            }
+        });
     }
 
     /**
@@ -218,8 +253,10 @@ public final class SdkChannelManager {
         String normalized = SdkConfig.websocket(endpoint).getWsEndpoint();
         if (normalized.equals(SPManager.getInstance().getString(SPManager.SP_WS_ENDPOINT))) return;
         SPManager.getInstance().putString(SPManager.SP_WS_ENDPOINT, normalized);
-        if (getChannel() == Channel.WS) session.configure(
-                SdkConfig.websocket(normalized).withLog(session.getConfig().getLog()));
+        if (getChannel() == Channel.WS) {
+            session.configure(SdkConfig.websocket(normalized).withLog(session.getConfig().getLog()));
+            startPersistentConnection();
+        }
         if (store instanceof SpChannelStore) SdkGoodsImages.invalidate();
     }
 

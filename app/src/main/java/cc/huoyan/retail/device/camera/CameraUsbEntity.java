@@ -1,16 +1,16 @@
 package cc.huoyan.retail.device.camera;
 
 public class CameraUsbEntity {
-    private byte[] nv;
+    private byte[] rgb;
     private int width;
     private int height;
 
-    public byte[] getNv() {
-        return nv;
+    public byte[] getRgb() {
+        return rgb;
     }
 
-    public void setNv(byte[] nv) {
-        this.nv = nv;
+    public void setRgb(byte[] rgb) {
+        this.rgb = rgb;
     }
 
     public int getWidth() {
@@ -29,8 +29,8 @@ public class CameraUsbEntity {
         this.height = height;
     }
 
-    public CameraUsbEntity(byte[] nv, int width, int height) {
-        this.nv = nv;
+    public CameraUsbEntity(byte[] rgb, int width, int height) {
+        this.rgb = rgb;
         this.width = width;
         this.height = height;
     }

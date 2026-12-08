@@ -7,9 +7,9 @@ import com.google.zxing.common.HybridBinarizer;
 import com.google.zxing.qrcode.QRCodeReader;
 
 /**
- * 使用规范化 NV21 亮度后台扫码，避免截图绕过 TextureView 的方向变换。
+ * 从规范化 RGB 帧提取亮度后台扫码，避免截图绕过 TextureView 的方向变换。
  */
-final class QrNv21Frame implements QrScanPresenter.Frame {
+final class QrRgbFrame implements QrScanPresenter.Frame {
     /**
      * 当前任务独占的只读帧引用，结束后释放。
      */
@@ -18,7 +18,7 @@ final class QrNv21Frame implements QrScanPresenter.Frame {
     /**
      * 接管独立帧引用，不复制或修改像素。
      */
-    QrNv21Frame(CameraFrame frame) {
+    QrRgbFrame(CameraFrame frame) {
         this.frame = frame;
     }
 
@@ -28,7 +28,7 @@ final class QrNv21Frame implements QrScanPresenter.Frame {
     @Override
     public String decode() {
         int width = frame.getWidth(), height = frame.getHeight();
-        PlanarYUVLuminanceSource source = new PlanarYUVLuminanceSource(frame.getNv(), width, height, 0, 0, width, height, false);
+        PlanarYUVLuminanceSource source = new PlanarYUVLuminanceSource(frame.luminance(), width, height, 0, 0, width, height, false);
         try {
             return new QRCodeReader().decode(new BinaryBitmap(new HybridBinarizer(source))).getText();
         } catch (NotFoundException | ChecksumException | FormatException noCode) {

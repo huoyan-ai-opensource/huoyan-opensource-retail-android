@@ -13,7 +13,6 @@ import androidx.test.platform.app.InstrumentationRegistry;
 
 import cc.huoyan.retail.checkout.MainActivity;
 import cc.huoyan.retail.device.camera.CameraFrame;
-import cc.huoyan.retail.device.camera.NV21ToBitmap;
 
 import cc.huoyan.retail.common.FileUtil;
 import cc.huoyan.sdk.client.model.*;
@@ -28,7 +27,6 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.util.Arrays;
 
 import static org.junit.Assert.*;
 
@@ -65,7 +63,6 @@ public class BitmapJpegDeviceTest {
                 if (frame == null) SystemClock.sleep(100);
             }
             assertNotNull("真实 USB 摄像头帧", frame);
-            byte[] nv21 = Arrays.copyOf(frame.getNv(), frame.getNv().length);
             int width = frame.getWidth(), height = frame.getHeight();
             Method stop = MainActivity.class.getDeclaredMethod("stopDetect");
             stop.setAccessible(true);
@@ -76,15 +73,13 @@ public class BitmapJpegDeviceTest {
                     throw new RuntimeException(e);
                 }
             });
-            NV21ToBitmap converter = new NV21ToBitmap(instrumentation.getTargetContext());
-            Bitmap full = converter.nv21ToBitmap(nv21, width, height);
+            Bitmap full = frame.toBitmap();
             try {
                 Bitmap originalCrop = FileUtil.corpRecognizeBitmap(full);
                 crop = originalCrop.copy(Bitmap.Config.ARGB_8888, false);
                 if (originalCrop != full) originalCrop.recycle();
             } finally {
                 full.recycle();
-                converter.release();
             }
             report.put("sourceWidth", width).put("sourceHeight", height)
                     .put("width", crop.getWidth()).put("height", crop.getHeight());

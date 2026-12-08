@@ -62,7 +62,7 @@ final class StudyPresenter {
      */
     interface Source {
         /**
-         * 执行学习并返回已生效样本；active 仅控制可选图片查询。
+         * 执行 RGB888 帧学习并返回已生效样本；active 仅控制可选图片查询。
          */
         Capture capture(byte[] bytes, int width, int height, GoodsEntity goods, BooleanSupplier active) throws Exception;
 
@@ -162,7 +162,7 @@ final class StudyPresenter {
     }
 
     /**
-     * 接受点击时已克隆的相机帧；后台只持有商品快照和像素数据。
+     * 接受点击时已克隆的紧凑 RGB888 相机帧；后台只持有商品快照和像素数据。
      */
     void capture(byte[] bytes, int width, int height) {
         if (view == null) return;

@@ -79,6 +79,7 @@ public class RetailApplication extends Application {
 //        int result = pidToCores(pid, new int[]{4, 5});
 //        Log.d("RetailApplication", pid + " 绑定cpu结果: " + result);
         mInstance = this;
+        cc.huoyan.retail.sdk.SdkChannelManager.getInstance().startPersistentConnection();
     }
 
     @Override

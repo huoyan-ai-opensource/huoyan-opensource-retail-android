@@ -331,14 +331,14 @@ public final class CameraController {
         active.start(preview, new CameraSource.Callback() {
             /** 当前代次独立像素交给页面，旧输出直接丢弃。 */
             @Override
-            public void frame(byte[] nv, int width, int height) {
+            public void frame(byte[] rgb, int width, int height) {
                 if (token != generation) return;
                 if (firstFrame) {
                     firstFrame = false;
                     if (BuildConfig.DEBUG)
                         android.util.Log.d("CameraController", "[Biz] camera_source=" + type() + " frame=" + width + "x" + height);
                 }
-                CameraFrame frame = new CameraFrame(nv, width, height, token);
+                CameraFrame frame = new CameraFrame(rgb, width, height, token);
                 for (FrameListener listener : listeners.values()) listener.onFrame(frame);
             }
 

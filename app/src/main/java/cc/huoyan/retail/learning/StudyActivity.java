@@ -4,10 +4,7 @@ import cc.huoyan.retail.checkout.MainActivity;
 
 import static cc.huoyan.retail.common.EventBusModel.EVENT_CAMERA_INIT;
 import static cc.huoyan.retail.common.EventBusModel.EVENT_CAMERA_STATUS_SUCCESS;
-import static cc.huoyan.retail.common.FileUtil.corpRecognizeBitmap;
-import static cc.huoyan.retail.common.FileUtil.cropBitmap;
 
-import android.graphics.Bitmap;
 import android.os.SystemClock;
 import android.os.Bundle;
 import android.util.Log;
@@ -25,9 +22,9 @@ import cc.huoyan.retail.common.ui.BaseActivity;
 import cc.huoyan.retail.device.camera.AutoFitTextureView;
 import cc.huoyan.retail.device.camera.CameraFrame;
 import cc.huoyan.retail.device.camera.CameraController;
-import cc.huoyan.retail.device.camera.NV21ToBitmap;
 import cc.huoyan.retail.data.GoodsEntity;
 import cc.huoyan.retail.common.EventBusModel;
+import cc.huoyan.retail.common.FileUtil;
 import cc.huoyan.sdk.client.model.DetectBox;
 import cc.huoyan.retail.data.SPManager;
 import cc.huoyan.sdk.client.HuoyanSdkClient;
@@ -108,10 +105,6 @@ public abstract class StudyActivity extends BaseActivity implements StudyPresent
      * 页面实例独立的订阅键，旧页面销毁不能移除新订阅。
      */
     private final String cameraListenerKey = getClass().getSimpleName() + "@" + System.identityHashCode(this);
-    /**
-     * 预览帧专用转换器，检测结束后释放。
-     */
-    private NV21ToBitmap mNv21ToBitmap;
     /**
      * 检测框叠加视图。
      */
@@ -194,11 +187,10 @@ public abstract class StudyActivity extends BaseActivity implements StudyPresent
             public void onDebouncedClick(View v) {
                 CameraFrame frame = latestFrame;
                 if (!cameraController.isCurrent(frame)) frame = null;
-                byte[] captureBytes = frame == null || frame.getNv() == null ? null : frame.getNv().clone();
+                byte[] captureBytes = frame == null ? null : frame.getRgb().clone();
                 study.capture(captureBytes, frame == null ? 0 : frame.getWidth(), frame == null ? 0 : frame.getHeight());
             }
         });
-        mNv21ToBitmap = new NV21ToBitmap(this);
         cameraController = CameraController.getInstance();
         cameraController.addListener(cameraListenerKey, new CameraController.FrameListener() {
             /** 整体发布相机帧与尺寸，并按需调整预览比例。 */
@@ -286,7 +278,6 @@ public abstract class StudyActivity extends BaseActivity implements StudyPresent
         DialogUtil.dismissLoadingDialog();
         super.onDestroy();
         if (detectionTask != null) detectionTask.cancel(false);
-        if (mNv21ToBitmap != null) scheduledExecutor.execute(mNv21ToBitmap::release);
         scheduledExecutor.shutdown();
         if (cameraController != null) {
             cameraController.removeListener(cameraListenerKey);
@@ -390,8 +381,8 @@ public abstract class StudyActivity extends BaseActivity implements StudyPresent
      * 初始化检测定位（迁移 SDK 2.0 通道 detect，AIDL/WS 双通道同语义）。
      *
      * <p>v1 发送识别区裁剪帧（{@code bitmapToByteArray} needCorp=true 内部裁剪）经
-     * WS v1 SDK_DETECTION 异步回执画框；当前裁剪 Bitmap 按通道编码（AIDL RGB888、WS JPEG90），
-     * 经 detect 同步回执，boxes
+     * WS v1 SDK_DETECTION 异步回执画框；当前两通道直接提交裁剪后的 RGB888，
+     * 经 detect 同步取得 boxes
      * （发送帧画布绝对坐标）经 {@link SdkClassMapping} 归一后走既有
      * {@code setDetectionEntities} 画框链路（invertPoints 坐标系约定不变）。
      * scheduleWithFixedDelay 单线程串行天然覆盖阻塞往返（在途不叠加新帧）；
@@ -426,34 +417,20 @@ public abstract class StudyActivity extends BaseActivity implements StudyPresent
         // 陈旧首见时刻让看门狗跳过观察窗立即重启）
         cameraClosedSinceMs = 0L;
         detectionTask = scheduledExecutor.scheduleWithFixedDelay(new Runnable() {
-            /** 在串行队列检测一帧，结束后无条件回收裁剪图和原图。 */
+            /** 在串行队列裁剪并检测最新 RGB 帧。 */
             @Override
             public void run() {
                 watchCameraClosed();
                 CameraFrame frame = latestFrame;
                 if (!cameraController.isCurrent(frame)) frame = null;
                 if (frame == null) return;
-                byte[] frameBytes = frame.getNv();
                 int frameWidth = frame.getWidth();
                 int frameHeight = frame.getHeight();
-                if (frameBytes == null || frameWidth <= 0 || frameHeight <= 0) {
-                    return;
-                }
-                Bitmap bitmap = null;
-                Bitmap cropBitmap = null;
                 try {
-                    bitmap = mNv21ToBitmap.nv21ToBitmap(frameBytes, frameWidth, frameHeight);
-                    cropBitmap = corpRecognizeBitmap(bitmap);
-                    sendDetectionPreviewRequest(cropBitmap, frame);
+                    CameraFrame cropped = frame.crop(FileUtil.recognizeArea(frameWidth, frameHeight));
+                    sendDetectionPreviewRequest(cropped, frame);
                 } catch (Exception e) {
                     Log.e(LOG_TAG, "sendSDK: ", e);
-                } finally {
-                    if (cropBitmap != null && cropBitmap != bitmap) {
-                        cropBitmap.recycle();
-                    }
-                    if (bitmap != null) {
-                        bitmap.recycle();
-                    }
                 }
             }
         }, 0, 500, TimeUnit.MILLISECONDS);
@@ -488,7 +465,7 @@ public abstract class StudyActivity extends BaseActivity implements StudyPresent
     /**
      * 后台发送识别区帧，成功后在主线程刷新检测框。
      */
-    private void sendDetectionPreviewRequest(Bitmap cropBitmap, CameraFrame frame) {
+    private void sendDetectionPreviewRequest(CameraFrame cropped, CameraFrame frame) {
         if (!cameraController.isCurrent(frame)) return;
         HuoyanSdkClient bridge = SdkChannelManager.getInstance().getClient();
         if (!bridge.isConnected()) {
@@ -507,7 +484,7 @@ public abstract class StudyActivity extends BaseActivity implements StudyPresent
             return;
         }
         long startedAt = SystemClock.elapsedRealtime();
-        SdkImage imageRequest = bridge.image(cropBitmap);
+        SdkImage imageRequest = bridge.image(cropped.getRgb(), cropped.getWidth(), cropped.getHeight());
         long encodedAt = SystemClock.elapsedRealtime();
         if (imageRequest == null) {
             return;
@@ -515,7 +492,7 @@ public abstract class StudyActivity extends BaseActivity implements StudyPresent
         DetectResult result = bridge.detect(imageRequest);
         if (BuildConfig.DEBUG) {
             Log.d(LOG_TAG, "[Biz] detect_timing channel=" + bridge.getClass().getSimpleName()
-                    + " format=" + (imageRequest.getFormat() == SdkImage.FORMAT_JPEG ? "jpeg90" : "rgb")
+                    + " format=rgb888"
                     + " payloadBytes=" + imageRequest.getSize()
                     + " imageEncodeMs=" + (encodedAt - startedAt)
                     + " totalMs=" + (SystemClock.elapsedRealtime() - startedAt));

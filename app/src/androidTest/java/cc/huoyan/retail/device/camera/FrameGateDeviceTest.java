@@ -62,7 +62,7 @@ public class FrameGateDeviceTest {
             camera.addListener("gateTestCapture", live::set);
             page = (MainActivity) ins.startActivitySync(new Intent(ins.getTargetContext(), MainActivity.class)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
-            await(() -> live.get() != null, "真实摄像头必须交付 NV21 帧");
+            await(() -> live.get() != null, "真实摄像头必须交付 RGB888 帧");
             await(() -> (Boolean) read(page, "sdkRecognitionReady"), "现场 SDK 模型必须可识别");
             ins.runOnMainSync(() -> invoke(page, "stopDetect"));
             String key = (String) read(page, "cameraListenerKey");
@@ -77,7 +77,7 @@ public class FrameGateDeviceTest {
             camera.removeListener("gateTestDrain");
             ins.waitForIdleSync();
             CameraFrame captured = live.get();
-            CameraFrame real = new CameraFrame(captured.getNv(), captured.getWidth(), captured.getHeight(),
+            CameraFrame real = new CameraFrame(captured.getRgb(), captured.getWidth(), captured.getHeight(),
                     (Long) read(camera, "generation"));
             assertTrue(camera.isCurrent(real));
             CheckoutPresenter presenter = (CheckoutPresenter) read(page, "presenter");
@@ -254,13 +254,14 @@ public class FrameGateDeviceTest {
      * 只替换亮度哈希采样点，保留真实帧尺寸、绝大多数像素和相机代次。
      */
     private CameraFrame withHashBits(CameraFrame source, int bright) {
-        byte[] nv = source.getNv().clone();
+        byte[] rgb = source.getRgb().clone();
         for (int i = 0; i < 64; i++) {
             int x = (2 * (i % 8) + 1) * source.getWidth() / 16;
             int y = (2 * (i / 8) + 1) * source.getHeight() / 16;
-            nv[y * source.getWidth() + x] = (byte) (i < bright ? 220 : 20);
+            for (int channel = 0; channel < 3; channel++)
+                rgb[(y * source.getWidth() + x) * 3 + channel] = (byte) (i < bright ? 220 : 20);
         }
-        return new CameraFrame(nv, source.getWidth(), source.getHeight(), source.generation);
+        return new CameraFrame(rgb, source.getWidth(), source.getHeight(), source.generation);
     }
 
     /**
