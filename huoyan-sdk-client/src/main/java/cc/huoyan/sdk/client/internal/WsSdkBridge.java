@@ -259,6 +259,20 @@ public final class WsSdkBridge implements SdkChannelBridge {
                 : WsParcelMapper.base(response);
     }
 
+    /** 通过现有 WS 会话发送应用资料，不把资料混入识别请求。 */
+    @Override
+    public BaseResultParcel reportClientAppInfo(String appPackage, String appName,
+            String appVersion, String sn) {
+        JSONObject params = new JSONObject();
+        params.put("app_package", appPackage);
+        params.put("app_name", appName);
+        params.put("app_version", appVersion);
+        if (sn != null) params.put("sn", sn);
+        WsV2Codec.Response response = request("reportClientAppInfo", params, null,
+                REQUEST_TIMEOUT_MS);
+        return response == null ? null : WsParcelMapper.base(response);
+    }
+
     @Override
     public CapabilityParcel getCapabilities() {
         WsV2Codec.Response response =

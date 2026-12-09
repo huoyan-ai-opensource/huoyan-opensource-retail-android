@@ -25,6 +25,7 @@ public final class DefaultSdkClient implements HuoyanSdkClient {
      * 当前宿主 APK 版本；每次初始化均透传，实例间不共享。
      */
     private final String appVersion;
+    private final ClientAppInfoReporter clientInfoReporter;
     private volatile boolean closed;
     private final SdkLog log;
     private final Object bitmapRecognitionLock = new Object();
@@ -47,12 +48,14 @@ public final class DefaultSdkClient implements HuoyanSdkClient {
         this.transport = websocket
                 ? new WsSdkBridge(application, cc.huoyan.sdk.client.internal.ws.WsV2Codec.parseEndpoint(config.getWsEndpoint()), config.getLog())
                 : new AidlSdkBridge(application, config.getLog());
+        this.clientInfoReporter = new ClientAppInfoReporter(application, transport, log);
     }
 
     DefaultSdkClient(SdkChannelBridge transport, boolean websocket, String appVersion) {
         this.transport = transport;
         this.appVersion = appVersion;
         this.websocket = websocket;
+        this.clientInfoReporter = null;
         this.log = (tag, message) -> {
         };
     }
@@ -71,9 +74,16 @@ public final class DefaultSdkClient implements HuoyanSdkClient {
         if (!closed) transport.connect();
     }
 
+    /** 仅由进程级持久 SDK 会话启用；页面临时客户端不启动周期任务。 */
+    @Override
+    public synchronized void startClientAppInfoReporting() {
+        if (!closed && clientInfoReporter != null) clientInfoReporter.start();
+    }
+
     @Override
     public synchronized void close() {
         closed = true;
+        if (clientInfoReporter != null) clientInfoReporter.close();
         transport.disconnect();
     }
 

@@ -228,6 +228,7 @@ public final class SdkChannelManager {
     public synchronized void startPersistentConnection() {
         HuoyanSdkClient current = session.getClient();
         current.connect();
+        current.startClientAppInfoReporting();
         if (checkedClient == current) return;
         checkedClient = current;
         cc.huoyan.retail.common.IOThreadHelper.getInstance().post(() -> {

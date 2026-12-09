@@ -3,6 +3,8 @@ package cc.huoyan.sdk.client.internal;
 import cc.huoyan.app.aidl.PhotoUploadResultParcel;
 
 import android.os.Build;
+import android.os.IBinder;
+import android.os.Parcel;
 import android.os.RemoteException;
 import android.os.SharedMemory;
 import android.system.ErrnoException;
@@ -149,6 +151,36 @@ public final class AidlSdkBridge implements SdkChannelBridge {
         SdkCommBinding current = currentBinding();
         return current != null ? current.init(appVersion)
                 : new BaseResultParcel(LOCAL_DISCONNECTED, "本地未连接（绑定尚未建立）");
+    }
+
+    /** 识物 SDK 尾追加第 45 号事务；旧壳返回不支持，不影响已有 AIDL 调用。 */
+    @Override
+    public BaseResultParcel reportClientAppInfo(String appPackage, String appName,
+            String appVersion, String sn) {
+        ISdkCommService service = service();
+        if (service == null) return null;
+        IBinder binder = service.asBinder();
+        Parcel data = Parcel.obtain();
+        Parcel reply = Parcel.obtain();
+        try {
+            data.writeInterfaceToken("cc.huoyan.app.aidl.ISdkCommService");
+            data.writeString(appPackage);
+            data.writeString(appName);
+            data.writeString(appVersion);
+            data.writeString(sn);
+            if (!binder.transact(IBinder.FIRST_CALL_TRANSACTION + 45, data, reply, 0)) {
+                return new BaseResultParcel(ClientAppInfoReporter.UNSUPPORTED,
+                        "SDK 不支持应用资料上报");
+            }
+            reply.readException();
+            return reply.readInt() == 0 ? null : BaseResultParcel.CREATOR.createFromParcel(reply);
+        } catch (RemoteException failure) {
+            onRemoteException();
+            return null;
+        } finally {
+            reply.recycle();
+            data.recycle();
+        }
     }
 
     // ---- 桥方法封装（错误哨兵见 SdkChannelBridge 契约 Javadoc） ----

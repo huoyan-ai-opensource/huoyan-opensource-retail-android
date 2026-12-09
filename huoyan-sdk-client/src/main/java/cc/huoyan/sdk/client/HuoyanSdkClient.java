@@ -46,6 +46,11 @@ public interface HuoyanSdkClient extends AutoCloseable {
      */
     void connect();
 
+    /** 启用持久会话中的后台应用资料上报，连接后首次发送，之后每三分钟更新。 */
+    default void startClientAppInfoReporting() {
+        // 自定义客户端可以自行提供调度；内置客户端通过当前 SDK 通道实现。
+    }
+
     /**
      * 断开并停止重连；关闭后的实例不可再次连接。
      */
