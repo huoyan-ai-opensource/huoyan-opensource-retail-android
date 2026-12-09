@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | App versionName | 2.0.7 | `app/build.gradle` 的 `appVersionName` 默认值；CI 可用 `-PappVersionName` 覆盖 |
 | App versionCode | 8 | `app/build.gradle` 的 `defaultConfig.versionCode`，发布新安装包需递增 |
-| SDK JAR | 2.0.2 | `huoyan-sdk-client/build.gradle` 中的 `sdkClientVersion`；App 依赖需同步更新 |
+| SDK JAR | 2.0.3 | `huoyan-sdk-client/build.gradle` 中的 `sdkClientVersion`；App 依赖需同步更新 |
 | SDK 壳 | 由配套 SDK 发布维护 | 运行时查询版本，见兼容表 |
 
 App、JAR、SDK 壳是不同产物，可以独立版本。JAR 版本变化时同时检查模块产物名、App JAR 依赖、接入文档和兼容表，不能只改 App 版本。
@@ -21,8 +21,8 @@ App、JAR、SDK 壳是不同产物，可以独立版本。JAR 版本变化时同
 
 | 语言 | 项目源文件名 / Release Assets 文件名 | ZIP 内路径 |
 | --- | --- | --- |
-| 中文 | `huoyan-sdk-client-2.0.2-integration-guide.zh-CN.docx` | `docs/huoyan-sdk-client-2.0.2-integration-guide.zh-CN.docx` |
-| 英文 | `huoyan-sdk-client-2.0.2-integration-guide.en.docx` | `docs/huoyan-sdk-client-2.0.2-integration-guide.en.docx` |
+| 中文 | `huoyan-sdk-client-2.0.3-integration-guide.zh-CN.docx` | `docs/huoyan-sdk-client-2.0.3-integration-guide.zh-CN.docx` |
+| 英文 | `huoyan-sdk-client-2.0.3-integration-guide.en.docx` | `docs/huoyan-sdk-client-2.0.3-integration-guide.en.docx` |
 
 后续版本固定沿用 `huoyan-sdk-client-<JAR版本>-integration-guide.zh-CN.docx` 和 `huoyan-sdk-client-<JAR版本>-integration-guide.en.docx` 的格式：
 

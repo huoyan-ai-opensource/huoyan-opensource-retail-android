@@ -125,8 +125,11 @@ final class RgaYuvRgbConverter implements AutoCloseable {
     private static boolean eligible(ByteBuffer y, int ys, int yp, ByteBuffer u, int us, int up,
                                     ByteBuffer v, int vs, int vp, Rect crop, int rotation) {
         int width = crop.width(), height = crop.height();
-        return width > 0 && height > 0 && width <= 4096 && height <= 4096
-                && (long) width * height >= 320 * 240 && crop.left >= 0 && crop.top >= 0
+        return width > 0 && height > 0 && width <= CameraFrame.MAX_RGB_EDGE
+                && height <= CameraFrame.MAX_RGB_EDGE
+                && (long) width * height >= 320 * 240
+                && (long) width * height <= CameraFrame.MAX_RGB_PIXELS
+                && crop.left >= 0 && crop.top >= 0
                 && ((crop.left | crop.top | width | height) & 1) == 0
                 && (rotation == 0 || rotation == 90 || rotation == 180 || rotation == 270)
                 && planeFits(y, ys, yp, crop.left, crop.top, width, height)

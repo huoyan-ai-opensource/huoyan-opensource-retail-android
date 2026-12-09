@@ -1,5 +1,8 @@
 package cc.huoyan.retail.sdk;
 
+import android.graphics.Bitmap;
+
+import cc.huoyan.retail.device.camera.CameraFrame;
 import cc.huoyan.retail.goods.SdkClassMapping;
 import cc.huoyan.sdk.client.SdkConfig.Channel;
 import cc.huoyan.sdk.client.session.SdkSession;
@@ -8,6 +11,7 @@ import cc.huoyan.sdk.client.samples.LearnedClazzPages;
 import cc.huoyan.sdk.client.HuoyanSdkClient;
 import cc.huoyan.retail.data.SPManager;
 import cc.huoyan.sdk.client.SdkConfig;
+import cc.huoyan.sdk.client.SdkImage;
 import cc.huoyan.retail.RetailApplication;
 import cc.huoyan.retail.BuildConfig;
 
@@ -200,7 +204,25 @@ public final class SdkChannelManager {
     }
 
     /**
-     * 应用启动即连接当前 SDK；只核验能力和状态，不初始化、激活或学习。
+     * 在工作线程按本次客户端通道制作相机载荷。WS 选择 JPEG，AIDL 使用原尺寸 RGB888。
+     */
+    public SdkImage cameraImage(HuoyanSdkClient client, CameraFrame frame) {
+        boolean ws;
+        synchronized (this) {
+            if (client != session.getClient()) throw new IllegalStateException("SDK 连接已切换");
+            ws = session.getConfig().getChannel() == Channel.WS;
+        }
+        if (!ws) return client.image(frame.getRgb(), frame.getWidth(), frame.getHeight());
+        Bitmap bitmap = frame.toBitmap();
+        try {
+            return client.jpegImage(bitmap);
+        } finally {
+            bitmap.recycle();
+        }
+    }
+
+    /**
+     * 应用启动即连接当前 SDK，后台核验状态。
      * 页面停止观察不影响本连接，故障退避重连仍由 JAR 通道持有。
      */
     public synchronized void startPersistentConnection() {

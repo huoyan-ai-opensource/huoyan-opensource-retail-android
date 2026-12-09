@@ -16,6 +16,14 @@ public final class SdkImage {
      * SDK 的 SharedMemory/WS binary 有效图像字节上限。
      */
     public static final int MAX_TRANSPORT_BYTES = 32 * 1024 * 1024;
+    /**
+     * 识别图像单边解码上限，与 SDK 壳 WS 图像入口保持一致。
+     */
+    public static final int MAX_IMAGE_EDGE = 4096;
+    /**
+     * RGB 快照上限；限制在转换为 Bitmap/JPEG 前，避免超大临时分配。
+     */
+    public static final int MAX_IMAGE_PIXELS = 8 * 1024 * 1024;
     private final byte[] bytes;
     private final int width;
     private final int height;
@@ -24,6 +32,10 @@ public final class SdkImage {
     private SdkImage(byte[] bytes, int width, int height, int format) {
         if (bytes.length > MAX_TRANSPORT_BYTES)
             throw new IllegalArgumentException("图像超过 32 MiB 传输上限");
+        if (width < 0 || height < 0 || (width == 0) != (height == 0)
+                || width > MAX_IMAGE_EDGE || height > MAX_IMAGE_EDGE
+                || width > 0 && (long) width * height > MAX_IMAGE_PIXELS)
+            throw new IllegalArgumentException("图像尺寸超过 SDK 处理上限");
         this.bytes = bytes.clone();
         this.width = width;
         this.height = height;
@@ -36,7 +48,8 @@ public final class SdkImage {
     public static SdkImage rgb888(byte[] bytes, int width, int height) {
         Objects.requireNonNull(bytes, "图像字节不能为空");
         long pixels = (long) width * height;
-        if (width <= 0 || height <= 0 || pixels > Integer.MAX_VALUE / 3
+        if (width <= 0 || height <= 0 || width > MAX_IMAGE_EDGE || height > MAX_IMAGE_EDGE
+                || pixels > MAX_IMAGE_PIXELS || pixels > Integer.MAX_VALUE / 3
                 || bytes.length != pixels * 3) {
             throw new IllegalArgumentException("RGB888 长度必须等于 width*height*3");
         }
@@ -62,7 +75,8 @@ public final class SdkImage {
         requireBitmap(bitmap);
         int width = bitmap.getWidth(), height = bitmap.getHeight();
         long count = (long) width * height;
-        if (count > MAX_TRANSPORT_BYTES / 3) throw new IllegalArgumentException("位图过大");
+        if (width > MAX_IMAGE_EDGE || height > MAX_IMAGE_EDGE || count > MAX_IMAGE_PIXELS)
+            throw new IllegalArgumentException("位图尺寸超过 SDK 处理上限");
         int[] pixels = new int[(int) count];
         bitmap.getPixels(pixels, 0, width, 0, 0, width, height);
         byte[] rgb = new byte[pixels.length * 3];
@@ -75,15 +89,58 @@ public final class SdkImage {
     }
 
     /**
-     * 将调用方位图编码为 JPEG90；不裁剪、旋转或回收位图。
+     * 在工作线程将位图编码为 JPEG，默认质量 90，超限时逐级降低质量。
      */
     public static SdkImage jpeg(Bitmap bitmap) {
         requireBitmap(bitmap);
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)) {
-            throw new IllegalArgumentException("位图 JPEG 编码失败");
+        int width = bitmap.getWidth(), height = bitmap.getHeight();
+        if (width > MAX_IMAGE_EDGE || height > MAX_IMAGE_EDGE || (long) width * height > MAX_IMAGE_PIXELS)
+            throw new IllegalArgumentException("位图尺寸超过 SDK 处理上限");
+        return new SdkImage(encodeJpeg(bitmap), width, height, FORMAT_JPEG);
+    }
+
+    /**
+     * 限制编码输出和重试次数，避免超限图片占满 WS 发送队列。
+     */
+    private static byte[] encodeJpeg(Bitmap bitmap) {
+        BoundedOutputStream output = new BoundedOutputStream();
+        for (int quality = 90; quality >= 40; quality -= 10) {
+            boolean encoded = bitmap.compress(Bitmap.CompressFormat.JPEG, quality, output);
+            if (!output.overflow) {
+                if (!encoded || output.size() == 0) throw new IllegalArgumentException("位图 JPEG 编码失败");
+                return output.toByteArray();
+            }
+            output.reset();
+            output.overflow = false;
         }
-        return new SdkImage(out.toByteArray(), bitmap.getWidth(), bitmap.getHeight(), FORMAT_JPEG);
+        throw new IllegalArgumentException("JPEG 压缩后仍超过 32 MiB 传输上限");
+    }
+
+    /**
+     * 一旦超限即丢弃后续数据，避免依赖原生编码方法传播 Java 异常。
+     */
+    private static final class BoundedOutputStream extends ByteArrayOutputStream {
+        /** 仅由本次编码线程读取和重置。 */
+        private boolean overflow;
+
+        /** 写入单字节，超限后只记录状态。 */
+        @Override
+        public synchronized void write(int value) {
+            writeIfFits(1);
+            if (!overflow) super.write(value);
+        }
+
+        /** 写入一个数据块，超限后只记录状态。 */
+        @Override
+        public synchronized void write(byte[] bytes, int offset, int length) {
+            writeIfFits(length);
+            if (!overflow) super.write(bytes, offset, length);
+        }
+
+        /** 判断新数据块是否还能写入当前图片。 */
+        private void writeIfFits(int incomingBytes) {
+            if (count > MAX_TRANSPORT_BYTES - incomingBytes) overflow = true;
+        }
     }
 
     private static void requireBitmap(Bitmap bitmap) {

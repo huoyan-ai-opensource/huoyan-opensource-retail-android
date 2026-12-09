@@ -6,6 +6,7 @@ import com.alibaba.fastjson.JSONObject;
 
 import android.content.Context;
 
+import cc.huoyan.sdk.client.SdkImage;
 import cc.huoyan.sdk.client.SdkLog;
 import cc.huoyan.sdk.client.internal.ws.WsParcelMapper;
 import cc.huoyan.sdk.client.internal.ws.WsPendingTable;
@@ -344,7 +345,7 @@ public final class WsSdkBridge implements SdkChannelBridge {
             return WsParcelMapper.errorDetect(WsParcelMapper.ERR_ARGS, payload.errorReason);
         }
         WsV2Codec.Response response = request(WsV2Codec.CMD_DETECT,
-                imageParams(image, payload, null),
+                imageParams(payload, null),
                 payload.bytes, REQUEST_TIMEOUT_MS);
         return response == null ? null : WsParcelMapper.detect(response);
     }
@@ -360,13 +361,13 @@ public final class WsSdkBridge implements SdkChannelBridge {
         timing(requestId, "image_prepare", startedAt,
                 "imageBytes=" + (payload.bytes == null ? 0 : payload.bytes.length)
                         + " width=" + payload.width + " height=" + payload.height
-                        + " format=" + (image != null && image.getFormat() == ImageRequestParcel.FORMAT_JPEG ? "jpeg90" : "rgb"));
+                        + " format=" + payload.format);
         if (payload.errorReason != null) {
             timing(requestId, "end", startedAt, "outcome=invalid_image");
             return WsParcelMapper.errorRecognize(WsParcelMapper.ERR_ARGS, payload.errorReason);
         }
         WsV2Codec.Response response = request(WsV2Codec.CMD_RECOGNIZE,
-                imageParams(image, payload, rotate),
+                imageParams(payload, rotate),
                 payload.bytes, REQUEST_TIMEOUT_MS, requestId, startedAt);
         long mapStart = System.nanoTime();
         try {
@@ -400,12 +401,14 @@ public final class WsSdkBridge implements SdkChannelBridge {
         if (!isConnected()) {
             return new LearnResultParcel(LOCAL_DISCONNECTED, "SDK 未连接，请求未发送", 0L);
         }
-        ImagePayload payload = toRgbPayload(image);
+        ImagePayload payload = toImagePayload(image);
         if (payload.errorReason != null) {
             return new LearnResultParcel(WsParcelMapper.ERR_ARGS, payload.errorReason, 0L);
         }
+        JSONObject params = WsParcelMapper.buildLearnParams(clazz, payload.width, payload.height);
+        params.put("format", payload.format);
         WsV2Codec.Response response = request(command,
-                WsParcelMapper.buildLearnParams(clazz, payload.width, payload.height),
+                params,
                 payload.bytes, REQUEST_TIMEOUT_MS);
         return response == null ? new LearnResultParcel(LOCAL_DISCONNECTED, "SDK 未连接，请求未发送", 0L) : WsParcelMapper.learn(response);
     }
@@ -415,12 +418,14 @@ public final class WsSdkBridge implements SdkChannelBridge {
         if (!isConnected()) {
             return new ItemLearnBatchParcel(LOCAL_DISCONNECTED, "SDK 未连接，请求未发送", java.util.Collections.emptyList());
         }
-        ImagePayload payload = toRgbPayload(image);
+        ImagePayload payload = toImagePayload(image);
         if (payload.errorReason != null) {
             return WsParcelMapper.errorBatchLearn(WsParcelMapper.ERR_ARGS, payload.errorReason);
         }
+        JSONObject params = WsParcelMapper.buildLearnParams(clazz, payload.width, payload.height);
+        params.put("format", payload.format);
         WsV2Codec.Response response = request(WsV2Codec.CMD_BATCH_LEARN,
-                WsParcelMapper.buildLearnParams(clazz, payload.width, payload.height),
+                params,
                 payload.bytes, INIT_TIMEOUT_MS);
         return response == null ? new ItemLearnBatchParcel(LOCAL_DISCONNECTED, "SDK 未连接，请求未发送", java.util.Collections.emptyList()) : WsParcelMapper.batchLearn(response);
     }
@@ -865,25 +870,32 @@ public final class WsSdkBridge implements SdkChannelBridge {
         return (System.nanoTime() - startedAt) / 1_000_000L;
     }
 
-    private static JSONObject imageParams(ImageRequestParcel image, ImagePayload payload, Integer rotate) {
+    private static JSONObject imageParams(ImagePayload payload, Integer rotate) {
         JSONObject params = WsParcelMapper.buildImageParams(payload.width, payload.height, rotate);
-        if (image.getFormat() == ImageRequestParcel.FORMAT_JPEG) params.put("format", "jpeg");
+        params.put("format", payload.format);
         return params;
     }
 
     static ImagePayload toImagePayload(ImageRequestParcel image) {
-        if (image == null || image.getFormat() != ImageRequestParcel.FORMAT_JPEG)
+        if (image == null || image.getFormat() == ImageRequestParcel.FORMAT_RGB888)
             return toRgbPayload(image);
         byte[] bytes = image.getBytes();
-        if (bytes == null || image.getSharedMemory() != null || image.getShmKey() != null) {
-            return ImagePayload.error("WS JPEG 只支持 bytes 载体");
+        if (bytes == null || image.getSharedMemory() != null || image.getShmKey() != null
+                || (image.getFormat() != ImageRequestParcel.FORMAT_JPEG
+                && image.getFormat() != ImageRequestParcel.FORMAT_PNG)) {
+            return ImagePayload.error("WS 编码图像只支持 JPEG/PNG bytes 载体");
         }
         int size = image.getSize() == 0 ? bytes.length : image.getSize();
-        if (size <= 0 || size > bytes.length || image.getWidth() <= 0 || image.getHeight() <= 0) {
-            return ImagePayload.error("JPEG 字节长度或尺寸无效");
+        int width = image.getWidth(), height = image.getHeight();
+        if (size <= 0 || size > bytes.length || size > SdkImage.MAX_TRANSPORT_BYTES
+                || width < 0 || height < 0 || (width == 0) != (height == 0)
+                || width > SdkImage.MAX_IMAGE_EDGE || height > SdkImage.MAX_IMAGE_EDGE
+                || (long) width * height > SdkImage.MAX_IMAGE_PIXELS) {
+            return ImagePayload.error("编码图像字节长度或尺寸超过 SDK 处理上限");
         }
-        return ImagePayload.ok(size == bytes.length ? bytes : Arrays.copyOf(bytes, size),
-                image.getWidth(), image.getHeight());
+        byte[] encoded = size == bytes.length ? bytes : Arrays.copyOf(bytes, size);
+        String format = image.getFormat() == ImageRequestParcel.FORMAT_JPEG ? "jpeg" : "png";
+        return ImagePayload.ok(encoded, width, height, format);
     }
 
     /**
@@ -903,26 +915,28 @@ public final class WsSdkBridge implements SdkChannelBridge {
         final byte[] bytes;
         final int width;
         final int height;
+        final String format;
         final String errorReason;
 
-        private ImagePayload(byte[] bytes, int width, int height, String errorReason) {
+        private ImagePayload(byte[] bytes, int width, int height, String format, String errorReason) {
             this.bytes = bytes;
             this.width = width;
             this.height = height;
+            this.format = format;
             this.errorReason = errorReason;
         }
 
-        static ImagePayload ok(byte[] bytes, int width, int height) {
-            return new ImagePayload(bytes, width, height, null);
+        static ImagePayload ok(byte[] bytes, int width, int height, String format) {
+            return new ImagePayload(bytes, width, height, format, null);
         }
 
         static ImagePayload error(String reason) {
-            return new ImagePayload(null, 0, 0, reason);
+            return new ImagePayload(null, 0, 0, null, reason);
         }
     }
 
     /**
-     * WS 只接收 RGB 字节；独立校验几何和有效长度，AIDL 的 1MB 内联限制不适用。
+     * RGB888 沿用紧凑字节载荷；编码图像按调用方声明格式透传。
      */
     static ImagePayload toRgbPayload(ImageRequestParcel image) {
         if (image == null) {
@@ -935,7 +949,7 @@ public final class WsSdkBridge implements SdkChannelBridge {
             return ImagePayload.error("图像载体必须为 shmKey/sharedMemory/bytes 恰选一");
         }
         if (bytes == null) {
-            return ImagePayload.error("WS 不支持 SharedMemory/shmKey，请使用 RGB 字节载体");
+            return ImagePayload.error("WS 不支持 SharedMemory/shmKey，请使用 bytes 图像载体");
         }
         if (image.getFormat() != ImageRequestParcel.FORMAT_RGB888
                 || image.getWidth() <= 0 || image.getHeight() <= 0) {
@@ -946,11 +960,13 @@ public final class WsSdkBridge implements SdkChannelBridge {
             return ImagePayload.error("RGB 字节不能为空且 size 必须在 0..bytes.length");
         }
         int effective = size == 0 ? bytes.length : size;
-        if ((long) image.getWidth() * image.getHeight() > effective / 3L) {
-            return ImagePayload.error("width*height*3 超出有效字节数");
+        long pixels = (long) image.getWidth() * image.getHeight();
+        if (image.getWidth() > SdkImage.MAX_IMAGE_EDGE || image.getHeight() > SdkImage.MAX_IMAGE_EDGE
+                || pixels > SdkImage.MAX_IMAGE_PIXELS || pixels * 3 != effective) {
+            return ImagePayload.error("RGB 字节长度必须等于 width*height*3");
         }
-        return ImagePayload.ok(effective < bytes.length ? Arrays.copyOf(bytes, effective) : bytes,
-                image.getWidth(), image.getHeight());
+        byte[] rgb = effective < bytes.length ? Arrays.copyOf(bytes, effective) : bytes;
+        return ImagePayload.ok(rgb, image.getWidth(), image.getHeight(), "rgb");
     }
 
     private static JSONObject params(Object... pairs) {

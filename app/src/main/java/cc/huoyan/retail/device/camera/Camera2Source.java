@@ -150,7 +150,7 @@ final class Camera2Source implements CameraSource {
     }
 
     /**
-     * 同时支持 SurfaceTexture 和 YUV 的尺寸；限制到 1080p 像素量控制识别内存。
+     * 同时支持 SurfaceTexture 和 YUV 的尺寸；保持现有 1080p 采集上限，低于 SDK 的 8MP 上限。
      */
     @Override
     public List<CameraSize> sizes() {
@@ -164,7 +164,9 @@ final class Camera2Source implements CameraSource {
             if (yuv == null || texture == null) return result;
             List<Size> previews = Arrays.asList(texture);
             for (Size item : yuv)
-                if (previews.contains(item) && item.getWidth() * (long) item.getHeight() <= 1920L * 1080
+                if (previews.contains(item) && item.getWidth() <= CameraFrame.MAX_RGB_EDGE
+                        && item.getHeight() <= CameraFrame.MAX_RGB_EDGE
+                        && item.getWidth() * (long) item.getHeight() <= 1920L * 1080
                         && ((item.getWidth() | item.getHeight()) & 1) == 0)
                     result.add(new CameraSize(item.getWidth(), item.getHeight()));
             result.sort((a, b) -> Long.compare((long) b.width * b.height, (long) a.width * a.height));
@@ -313,8 +315,9 @@ final class Camera2Source implements CameraSource {
         try (Image image = input.acquireLatestImage()) {
             if (image == null || token != generation) return;
             Rect crop = image.getCropRect();
-            if ((long) crop.width() * crop.height() > CameraFrame.MAX_RGB_PIXELS)
-                throw new IllegalArgumentException("相机帧超过 RGB888 大小上限");
+            if (crop.width() > CameraFrame.MAX_RGB_EDGE || crop.height() > CameraFrame.MAX_RGB_EDGE
+                    || (long) crop.width() * crop.height() > CameraFrame.MAX_RGB_PIXELS)
+                throw new IllegalArgumentException("相机帧超过 SDK 图像处理上限");
             byte[] rgb = converter.toRgb(image.getPlanes(), crop, angle);
             int width = angle % 180 == 0 ? crop.width() : crop.height();
             int height = angle % 180 == 0 ? crop.height() : crop.width();

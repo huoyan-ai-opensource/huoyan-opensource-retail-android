@@ -20,6 +20,7 @@ import cc.huoyan.retail.common.LocalizedText;
 import com.serenegiant.usb.Size;
 import com.serenegiant.usb.UVCCamera;
 
+import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -218,16 +219,38 @@ public class CameraUsbManager {
             }
             mCameraHelper.setFrameCallback(frame -> {
                 if (frame == null || size == null || size.width <= 0 || size.height <= 0) return;
-                long pixels = (long) size.width * size.height;
-                if (pixels > CameraFrame.MAX_RGB_PIXELS || frame.remaining() < pixels * 3) return;
-                // UVC 在回调内提供 RGB888；复制后独占，不能在回调返回后继续借用原生缓冲。
-                byte[] rgb = new byte[(int) pixels * 3];
-                frame.duplicate().get(rgb);
-                if (mirrorEnabled) CameraFrame.mirror(rgb, size.width, size.height);
+                int sourceWidth = size.width, sourceHeight = size.height;
+                long sourcePixels = (long) sourceWidth * sourceHeight;
+                if (sourcePixels > frame.remaining() / 3) return;
+                int[] target = boundedRgbSize(sourceWidth, sourceHeight);
+                int targetWidth = target[0], targetHeight = target[1];
+                byte[] rgb = new byte[targetWidth * targetHeight * 3];
+                // UVC 在回调内提供 RGB888；超限时直接按比例采样到目标数组，
+                // 不先复制超限整帧，再交给 SDK 拒绝。
+                ByteBuffer source = frame.duplicate();
+                int start = source.position();
+                if (targetWidth == sourceWidth && targetHeight == sourceHeight) {
+                    source.get(rgb);
+                } else {
+                    for (int y = 0; y < targetHeight; y++) {
+                        int sourceY = Math.min(sourceHeight - 1,
+                                (int) (((long) (y * 2 + 1) * sourceHeight) / (targetHeight * 2L)));
+                        for (int x = 0; x < targetWidth; x++) {
+                            int sourceX = Math.min(sourceWidth - 1,
+                                    (int) (((long) (x * 2 + 1) * sourceWidth) / (targetWidth * 2L)));
+                            int sourceOffset = start + (sourceY * sourceWidth + sourceX) * 3;
+                            int targetOffset = (y * targetWidth + x) * 3;
+                            rgb[targetOffset] = source.get(sourceOffset);
+                            rgb[targetOffset + 1] = source.get(sourceOffset + 1);
+                            rgb[targetOffset + 2] = source.get(sourceOffset + 2);
+                        }
+                    }
+                }
+                if (mirrorEnabled) CameraFrame.mirror(rgb, targetWidth, targetHeight);
                 listenerMap.forEach(new BiConsumer<String, CameraUsbManagerListener>() {
                     @Override
                     public void accept(String s, CameraUsbManagerListener listener) {
-                        listener.onFrame(new CameraUsbEntity(rgb, size.width, size.height));
+                        listener.onFrame(new CameraUsbEntity(rgb, targetWidth, targetHeight));
                     }
                 });
             }, UVCCamera.PIXEL_FORMAT_RGB);
@@ -262,6 +285,25 @@ public class CameraUsbManager {
         }
 
     };
+
+    /**
+     * 计算不超过 SDK 单边和像素上限的采样尺寸。
+     */
+    private static int[] boundedRgbSize(int width, int height) {
+        long pixels = (long) width * height;
+        if (width <= CameraFrame.MAX_RGB_EDGE && height <= CameraFrame.MAX_RGB_EDGE
+                && pixels <= CameraFrame.MAX_RGB_PIXELS)
+            return new int[]{width, height};
+        double scale = Math.min(CameraFrame.MAX_RGB_EDGE / (double) Math.max(width, height),
+                Math.sqrt(CameraFrame.MAX_RGB_PIXELS / (double) pixels));
+        int targetWidth = Math.max(1, (int) Math.floor(width * scale));
+        int targetHeight = Math.max(1, (int) Math.floor(height * scale));
+        while ((long) targetWidth * targetHeight > CameraFrame.MAX_RGB_PIXELS) {
+            if (targetWidth >= targetHeight) targetWidth--;
+            else targetHeight--;
+        }
+        return new int[]{targetWidth, targetHeight};
+    }
 
     /**
      * 将库内已排队的状态事件限制在本次 USB 会话内。

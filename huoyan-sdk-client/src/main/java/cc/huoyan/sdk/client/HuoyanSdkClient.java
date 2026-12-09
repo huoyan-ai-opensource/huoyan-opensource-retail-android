@@ -238,12 +238,12 @@ public interface HuoyanSdkClient extends AutoCloseable {
     }
 
     /**
-     * 从调用方位图提取 RGB888；AIDL 与 WS 使用相同格式，不回收位图。
+     * 从调用方位图提取 RGB888，供 AIDL 或 WS 使用，不回收位图。
      */
     SdkImage image(Bitmap bitmap);
 
     /**
-     * 将调用方位图编码为 JPEG90，不回收位图。
+     * 将调用方位图编码为 JPEG，默认质量 90，超限时逐级降质，不回收位图。
      */
     default SdkImage jpegImage(Bitmap bitmap) {
         return SdkImage.jpeg(bitmap);

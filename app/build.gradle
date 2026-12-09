@@ -139,7 +139,7 @@ tasks.named('preBuild').configure { dependsOn(generateLocalizedAppName) }
 
 dependencies {
     // 火眼 SDK 以已打包的普通 JAR 接入；更新命令：:huoyan-sdk-client:updateAppSdkJar。
-    implementation files('src/main/libs/huoyan-sdk-client-2.0.2.jar')
+    implementation files('src/main/libs/huoyan-sdk-client-2.0.3.jar')
     // 以下原由 SDK module 透传；本地 JAR 不携带依赖元数据，须由宿主显式提供。
     implementation libs.java.websocket       // JAR：WebSocket 通信；传递引入 SLF4J。
     implementation libs.fastjson             // JAR：SDK 协议 JSON 编解码。

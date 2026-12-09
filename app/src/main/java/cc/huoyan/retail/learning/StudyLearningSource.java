@@ -72,14 +72,15 @@ final class StudyLearningSource implements StudyPresenter.Source {
             if (!cc.huoyan.sdk.client.operation.SdkInputs.isClazz(clazz)) {
                 throw new IllegalStateException(context.getString(R.string.study_invalid_plu, captureGoods.getPlu()));
             }
-            HuoyanSdkClient bridge = SdkChannelManager.getInstance().getClient();
+            SdkChannelManager sdk = SdkChannelManager.getInstance();
+            HuoyanSdkClient bridge = sdk.getClient();
             if (!bridge.isConnected()) {
                 throw new IllegalStateException(context.getString(R.string.sdk_error_not_connected));
             }
             CameraFrame frame = CameraFrame.rgb888(captureBytes, captureWidth, captureHeight);
             CameraFrame cropped = frame.crop(FileUtil.recognizeArea(captureWidth, captureHeight));
-            // 直接使用点击时冻结的 RGB 帧，学习前不再经过 Bitmap 往返。
-            SdkImage batchRequest = SdkImage.rgb888(cropped.getRgb(), cropped.getWidth(), cropped.getHeight());
+            // 检测与学习使用同一张裁剪后的冻结帧。
+            SdkImage batchRequest = sdk.cameraImage(bridge, cropped);
             if (batchRequest == null) {
                 throw new IllegalStateException(context.getString(R.string.study_image_failed));
             }

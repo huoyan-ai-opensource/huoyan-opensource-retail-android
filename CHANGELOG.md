@@ -2,6 +2,11 @@
 
 这里记录 App 的主要变化。App、客户端 JAR 和 SDK 壳分别管理版本，配套关系见[版本兼容表](docs/version-compatibility.md)。条目根据源码提交整理，不代表每个平台都已上传对应 Release；可下载版本以各平台实际发布附件为准。
 
+## 识物客户端 JAR 2.0.3
+
+- AIDL 和 WebSocket 保留调用方为检测、识别及学习选择的 RGB888、JPEG 或 PNG。零售相机通过 AIDL 发送 RGB888，通过 WebSocket 发送 JPEG。
+- 客户端校验载荷大小和图像尺寸。AIDL 大图使用共享内存，共享内存不可用时仅内联不超过 256 KiB 的图像。
+
 ## 识物客户端 JAR 2.0.2
 
 - 检测、识别和学习统一使用紧凑 RGB888。AIDL 通过共享内存传图，WebSocket 通过二进制帧传图。相机在应用内完成原始帧转换，推理前省去 JPEG 编解码。

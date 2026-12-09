@@ -659,8 +659,8 @@ public class MainActivity extends BaseActivity implements CheckoutPresenter.View
 
     /**
      * 识别请求发送（迁移 SDK 2.0 通道 recognize，AIDL/WS
-     * 双通道同语义）：图像载体直接使用相机交付的 RGB888，
-     * AIDL 使用共享内存或小图内联；回执同步
+     * 双通道同语义）：WS 按相机有效区编码 JPEG，AIDL 直接使用相机的 RGB888，
+     * 通过共享内存或小图内联发送；回执同步
      * 直接组合 JAR 回执与页面选择状态后进入锁定/刷新链路
      * （{@link #handleDetectSuccess}）。rotate=0：相机 RGB 帧已转正。
      * 通道未连接/在途断线/载体构造失败时丢弃本帧并提示，
@@ -682,7 +682,8 @@ public class MainActivity extends BaseActivity implements CheckoutPresenter.View
             return RecognitionLoop.Outcome.IDLE;
         }
         long sendStartAt = SystemClock.elapsedRealtime();
-        HuoyanSdkClient bridge = SdkChannelManager.getInstance().getClient();
+        SdkChannelManager sdk = SdkChannelManager.getInstance();
+        HuoyanSdkClient bridge = sdk.getClient();
         if (!bridge.isConnected()) {
             // 通道未连接：暂停本轮识别，等待用户重新识别。
             lastDetectRequestAt = sendStartAt;
@@ -700,7 +701,7 @@ public class MainActivity extends BaseActivity implements CheckoutPresenter.View
         }
         int frameWidth = cropped.getWidth();
         int frameHeight = cropped.getHeight();
-        RecognizeResult result = bridge.recognize(bridge.image(cropped.getRgb(), frameWidth, frameHeight));
+        RecognizeResult result = bridge.recognize(sdk.cameraImage(bridge, cropped));
         if (BuildConfig.DEBUG) Log.d(LOG_TAG, "[Biz] recognize_response=" + result);
         // 回执守卫（对齐 v1 SDK_DETECT 分支）：称重会话已结束的迟到回执丢弃；
         // 已锁定稳定结果（含 debug 注入）时后续回执不再覆盖

@@ -8,9 +8,13 @@ import android.graphics.Rect;
  */
 public final class CameraFrame {
     /**
-     * SDK 图像 32 MiB 传输上限所能容纳的完整 RGB888 像素数。
+     * 客户端与 SDK 共用的单边图像限制。
      */
-    static final int MAX_RGB_PIXELS = (32 * 1024 * 1024) / 3;
+    static final int MAX_RGB_EDGE = 4096;
+    /**
+     * 客户端与 SDK 共用的 RGB888 图像像素限制。
+     */
+    static final int MAX_RGB_PIXELS = 8 * 1024 * 1024;
     /**
      * 独占的只读像素。
      */
@@ -32,9 +36,10 @@ public final class CameraFrame {
      * 包装后端交付的独立缓冲。
      */
     CameraFrame(byte[] rgb, int width, int height, long generation) {
-        if (width <= 0 || height <= 0 || (long) width * height > MAX_RGB_PIXELS
+        if (width <= 0 || height <= 0 || width > MAX_RGB_EDGE || height > MAX_RGB_EDGE
+                || (long) width * height > MAX_RGB_PIXELS
                 || rgb == null || rgb.length != (long) width * height * 3) {
-            throw new IllegalArgumentException("RGB888 帧长度必须等于 width*height*3 且不超过 32 MiB");
+            throw new IllegalArgumentException("RGB888 帧尺寸超过 SDK 图像处理上限");
         }
         this.rgb = rgb;
         this.width = width;

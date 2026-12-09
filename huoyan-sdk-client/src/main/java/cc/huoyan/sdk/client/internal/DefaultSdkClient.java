@@ -2,7 +2,6 @@ package cc.huoyan.sdk.client.internal;
 
 import android.content.Context;
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 
 import java.util.Collections;
 
@@ -19,7 +18,7 @@ import java.util.Objects;
 public final class DefaultSdkClient implements HuoyanSdkClient {
     private final SdkChannelBridge transport;
     /**
-     * 当前通信通道，仅用于装配及日志，推理图像统一使用 RGB888。
+     * 当前通信通道，用于装配和性能日志。
      */
     private final boolean websocket;
     /**
@@ -58,39 +57,13 @@ public final class DefaultSdkClient implements HuoyanSdkClient {
         };
     }
 
+    /** 保留图像声明格式，并按通道分配业务请求载体。 */
     private ImageRequestParcel carrier(SdkImage image) {
         Objects.requireNonNull(image, "图像不能为空");
         byte[] bytes = image.getBytes();
         return image.getFormat() == SdkImage.FORMAT_RGB888
                 ? transport.createImageRequest(bytes, image.getWidth(), image.getHeight())
                 : transport.createEncodedImageRequest(bytes, image.getWidth(), image.getHeight(), image.getFormat());
-    }
-
-    /**
-     * 检测、识别和学习统一传 RGB；压缩图片只在本地解码一次，不改变上传载体。
-     */
-    private ImageRequestParcel inferenceCarrier(SdkImage image) {
-        Objects.requireNonNull(image, "图像不能为空");
-        if (image.getFormat() == SdkImage.FORMAT_RGB888) return carrier(image);
-        byte[] bytes = image.getBytes();
-        BitmapFactory.Options bounds = new BitmapFactory.Options();
-        bounds.inJustDecodeBounds = true;
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.length, bounds);
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0
-                || (long) bounds.outWidth * bounds.outHeight > SdkImage.MAX_TRANSPORT_BYTES / 3) {
-            throw new IllegalArgumentException("推理图像尺寸无效或 RGB888 超过 32 MiB");
-        }
-        Bitmap decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
-        if (decoded == null) throw new IllegalArgumentException("推理图像无法解码为 JPEG/PNG");
-        try {
-            if ((image.getWidth() > 0 && image.getWidth() != decoded.getWidth())
-                    || (image.getHeight() > 0 && image.getHeight() != decoded.getHeight())) {
-                throw new IllegalArgumentException("推理图像声明尺寸与解码尺寸不一致");
-            }
-            return carrier(SdkImage.rgb888(decoded));
-        } finally {
-            decoded.recycle();
-        }
     }
 
     @Override
@@ -157,7 +130,7 @@ public final class DefaultSdkClient implements HuoyanSdkClient {
 
     @Override
     public DetectResult detect(SdkImage image) {
-        ImageRequestParcel request = inferenceCarrier(image);
+        ImageRequestParcel request = carrier(image);
         return request == null
                 ? new DetectResult(IMAGE_UNAVAILABLE, "当前系统或通道无法承载此图像", Collections.emptyList())
                 : ModelMapper.fromWire(transport.detect(request));
@@ -169,12 +142,12 @@ public final class DefaultSdkClient implements HuoyanSdkClient {
             throw new IllegalArgumentException("rotate 必须为 0/90/180/270");
         }
         long started = System.nanoTime();
-        ImageRequestParcel request = inferenceCarrier(image);
+        ImageRequestParcel request = carrier(image);
         return recognizePrepared(request, rotate, started, started, started, System.nanoTime());
     }
 
     /**
-     * 同步识别位图；两通道复用 RGB 转换缓冲区，返回前不允许下一帧覆盖载体。
+     * 位图便捷入口使用 RGB888，返回前不允许下一帧覆盖转换缓冲区。
      */
     @Override
     public RecognizeResult recognize(Bitmap bitmap) {
@@ -183,8 +156,9 @@ public final class DefaultSdkClient implements HuoyanSdkClient {
         }
         int width = bitmap.getWidth(), height = bitmap.getHeight();
         long count = (long) width * height;
-        if (count > SdkImage.MAX_TRANSPORT_BYTES / 3) {
-            throw new IllegalArgumentException("位图过大");
+        if (width > SdkImage.MAX_IMAGE_EDGE || height > SdkImage.MAX_IMAGE_EDGE
+                || count > SdkImage.MAX_IMAGE_PIXELS) {
+            throw new IllegalArgumentException("位图尺寸超过 SDK 处理上限");
         }
         long started = System.nanoTime();
         synchronized (bitmapRecognitionLock) {
@@ -242,7 +216,7 @@ public final class DefaultSdkClient implements HuoyanSdkClient {
     @Override
     public LearnResult learn(SdkImage image, String clazz) {
         cc.huoyan.sdk.client.operation.SdkInputs.clazz(clazz);
-        ImageRequestParcel request = inferenceCarrier(image);
+        ImageRequestParcel request = carrier(image);
         return request == null
                 ? new LearnResult(IMAGE_UNAVAILABLE, "当前系统或通道无法承载此图像", 0L)
                 : ModelMapper.fromWire(transport.itemLearn(request, clazz));
@@ -254,7 +228,7 @@ public final class DefaultSdkClient implements HuoyanSdkClient {
     @Override
     public LearnResult importLearn(SdkImage image, String clazz) {
         cc.huoyan.sdk.client.operation.SdkInputs.clazz(clazz);
-        ImageRequestParcel request = inferenceCarrier(image);
+        ImageRequestParcel request = carrier(image);
         return request == null
                 ? new LearnResult(IMAGE_UNAVAILABLE, "当前系统或通道无法承载此图像", 0L)
                 : ModelMapper.fromWire(transport.importLearn(request, clazz));
@@ -263,7 +237,7 @@ public final class DefaultSdkClient implements HuoyanSdkClient {
     @Override
     public ItemLearnBatch batchLearn(SdkImage image, String clazz) {
         cc.huoyan.sdk.client.operation.SdkInputs.clazz(clazz);
-        ImageRequestParcel request = inferenceCarrier(image);
+        ImageRequestParcel request = carrier(image);
         return request == null
                 ? new ItemLearnBatch(IMAGE_UNAVAILABLE, "当前系统或通道无法承载此图像", Collections.emptyList())
                 : ModelMapper.fromWire(transport.batchLearn(request, clazz));

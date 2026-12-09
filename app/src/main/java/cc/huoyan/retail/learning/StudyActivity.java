@@ -381,7 +381,7 @@ public abstract class StudyActivity extends BaseActivity implements StudyPresent
      * 初始化检测定位（迁移 SDK 2.0 通道 detect，AIDL/WS 双通道同语义）。
      *
      * <p>v1 发送识别区裁剪帧（{@code bitmapToByteArray} needCorp=true 内部裁剪）经
-     * WS v1 SDK_DETECTION 异步回执画框；当前两通道直接提交裁剪后的 RGB888，
+     * WS v1 SDK_DETECTION 异步回执画框；当前按通道提交裁剪后的 RGB888 或 JPEG，
      * 经 detect 同步取得 boxes
      * （发送帧画布绝对坐标）经 {@link SdkClassMapping} 归一后走既有
      * {@code setDetectionEntities} 画框链路（invertPoints 坐标系约定不变）。
@@ -467,7 +467,8 @@ public abstract class StudyActivity extends BaseActivity implements StudyPresent
      */
     private void sendDetectionPreviewRequest(CameraFrame cropped, CameraFrame frame) {
         if (!cameraController.isCurrent(frame)) return;
-        HuoyanSdkClient bridge = SdkChannelManager.getInstance().getClient();
+        SdkChannelManager sdk = SdkChannelManager.getInstance();
+        HuoyanSdkClient bridge = sdk.getClient();
         if (!bridge.isConnected()) {
             // 通道未连接：丢弃本帧。根因修复（2026-08-27 C50 实测）：连接此前仅
             // onResume 发起一次，SDK AIDL 绑定就绪前（实测最长 18 分钟）本页
@@ -484,7 +485,7 @@ public abstract class StudyActivity extends BaseActivity implements StudyPresent
             return;
         }
         long startedAt = SystemClock.elapsedRealtime();
-        SdkImage imageRequest = bridge.image(cropped.getRgb(), cropped.getWidth(), cropped.getHeight());
+        SdkImage imageRequest = sdk.cameraImage(bridge, cropped);
         long encodedAt = SystemClock.elapsedRealtime();
         if (imageRequest == null) {
             return;
@@ -492,7 +493,7 @@ public abstract class StudyActivity extends BaseActivity implements StudyPresent
         DetectResult result = bridge.detect(imageRequest);
         if (BuildConfig.DEBUG) {
             Log.d(LOG_TAG, "[Biz] detect_timing channel=" + bridge.getClass().getSimpleName()
-                    + " format=rgb888"
+                    + " format=" + (imageRequest.getFormat() == SdkImage.FORMAT_JPEG ? "jpeg" : "rgb888")
                     + " payloadBytes=" + imageRequest.getSize()
                     + " imageEncodeMs=" + (encodedAt - startedAt)
                     + " totalMs=" + (SystemClock.elapsedRealtime() - startedAt));

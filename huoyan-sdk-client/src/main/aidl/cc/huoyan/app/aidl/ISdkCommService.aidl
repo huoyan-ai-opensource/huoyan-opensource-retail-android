@@ -4,7 +4,7 @@
 // 破坏性变更同批定稿未发布）；错误模型统一 code（0=成功）+ reason。
 // 整个 AIDL 通道仅 API 27+ 可用；API 21～26 不装配、不注册、不返回 Binder，使用 WS。
 // 图像高频通道经 ImageRequestParcel.sharedMemory（SharedMemory，主路径）
-// 或 bytes（≤1MB 小图）传入；bytes/shmKey 不绕过 AIDL 的版本下限。
+// 或 bytes（≤256 KiB 小图）传入；bytes/shmKey 不绕过 AIDL 的版本下限。
 // 跨进程发送端自行 unmap/close 原对象；接收端 Stub 在五个图像入口请求结束时
 // 统一 close 接收句柄（含拒绝和异常），Reader 只借用并在复制后 unmap。
 // 接收端请求关闭后不得复用；后台任务只持有独立字节副本。
