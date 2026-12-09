@@ -18,7 +18,9 @@ public final class CameraFrame {
     /**
      * 独占的只读像素。
      */
-    private final byte[] rgb;
+    private volatile byte[] rgb;
+    /** WS 相机帧的原始 YUV 像素。 */
+    private final byte[] nv21;
     /**
      * 规范化宽度。
      */
@@ -36,12 +38,19 @@ public final class CameraFrame {
      * 包装后端交付的独立缓冲。
      */
     CameraFrame(byte[] rgb, int width, int height, long generation) {
+        this(rgb, width, height, generation, false);
+    }
+
+    /** 发布独占的 RGB 或紧凑 NV21。 */
+    CameraFrame(byte[] pixels, int width, int height, long generation, boolean yuv) {
         if (width <= 0 || height <= 0 || width > MAX_RGB_EDGE || height > MAX_RGB_EDGE
                 || (long) width * height > MAX_RGB_PIXELS
-                || rgb == null || rgb.length != (long) width * height * 3) {
+                || pixels == null || (yuv && ((width | height) & 1) != 0)
+                || pixels.length != (long) width * height * 3 / (yuv ? 2 : 1)) {
             throw new IllegalArgumentException("RGB888 帧尺寸超过 SDK 图像处理上限");
         }
-        this.rgb = rgb;
+        this.rgb = yuv ? null : pixels;
+        this.nv21 = yuv ? pixels : null;
         this.width = width;
         this.height = height;
         this.generation = generation;
@@ -50,8 +59,28 @@ public final class CameraFrame {
     /**
      * 只读访问像素，写入前应复制。
      */
-    public byte[] getRgb() {
+    public synchronized byte[] getRgb() {
+        if (rgb == null) {
+            rgb = cc.huoyan.image.RgaImage.tryRgb(nv21, width, height);
+            if (rgb == null) {
+                int chroma = width * height;
+                java.nio.ByteBuffer data = java.nio.ByteBuffer.wrap(nv21);
+                rgb = YuvRgbConverter.toRgb(data, width, 1,
+                        (java.nio.ByteBuffer) data.duplicate().position(chroma + 1), width, 2,
+                        (java.nio.ByteBuffer) data.duplicate().position(chroma), width, 2, 0, 0, width, height, 0);
+            }
+        }
         return rgb;
+    }
+
+    /** NV21 相机帧直接编码；RGB 来源由调用方使用现有位图编码。 */
+    public byte[] jpegFromNv21() {
+        if (nv21 == null) return null;
+        java.io.ByteArrayOutputStream output = new java.io.ByteArrayOutputStream();
+        if (!new android.graphics.YuvImage(nv21, android.graphics.ImageFormat.NV21, width, height, null)
+                .compressToJpeg(new Rect(0, 0, width, height), 90, output))
+            throw new IllegalArgumentException("相机 JPEG 编码失败");
+        return output.toByteArray();
     }
 
     /**
@@ -71,6 +100,18 @@ public final class CameraFrame {
         }
         if (area.left == 0 && area.top == 0 && area.width() == width && area.height() == height)
             return this;
+        if (nv21 != null && ((area.left | area.top | area.width() | area.height()) & 1) == 0) {
+            int ySize = area.width() * area.height();
+            byte[] result = new byte[ySize * 3 / 2];
+            for (int row = 0; row < area.height(); row++)
+                System.arraycopy(nv21, (area.top + row) * width + area.left, result,
+                        row * area.width(), area.width());
+            for (int row = 0; row < area.height() / 2; row++)
+                System.arraycopy(nv21, width * height + (area.top / 2 + row) * width + area.left,
+                        result, ySize + row * area.width(), area.width());
+            return new CameraFrame(result, area.width(), area.height(), generation, true);
+        }
+        byte[] rgb = getRgb();
         byte[] result = new byte[area.width() * area.height() * 3];
         for (int row = 0; row < area.height(); row++)
             System.arraycopy(rgb, ((area.top + row) * width + area.left) * 3,
@@ -82,6 +123,7 @@ public final class CameraFrame {
      * 仅展示或保存照片时创建 Bitmap；推理直接使用 getRgb，不经过本方法。
      */
     public Bitmap toBitmap() {
+        byte[] rgb = getRgb();
         int[] colors = new int[width * height];
         for (int pixel = 0, offset = 0; pixel < colors.length; pixel++, offset += 3)
             colors[pixel] = 0xff000000 | (rgb[offset] & 255) << 16
@@ -103,6 +145,7 @@ public final class CameraFrame {
      * 单点亮度采样，供帧差比较使用，避免分配整图。
      */
     int luminanceAt(int pixel) {
+        if (nv21 != null) return nv21[pixel] & 255;
         int offset = pixel * 3;
         return (77 * (rgb[offset] & 255) + 150 * (rgb[offset + 1] & 255)
                 + 29 * (rgb[offset + 2] & 255) + 128) >> 8;

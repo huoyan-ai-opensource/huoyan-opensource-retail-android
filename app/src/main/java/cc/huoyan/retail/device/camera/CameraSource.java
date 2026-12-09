@@ -15,6 +15,9 @@ interface CameraSource {
          */
         void frame(byte[] rgb, int width, int height);
 
+        /** 交付已转正的 NV21，供 WS 路径直接编码。 */
+        void nv21(byte[] pixels, int width, int height);
+
         /**
          * 打开失败或连接中断。
          */

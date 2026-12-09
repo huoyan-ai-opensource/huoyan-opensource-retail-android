@@ -62,6 +62,21 @@ public final class YuvFrames {
             }
     }
 
+    /** 分别镜像亮度和色度对，保持 NV21 的 VU 顺序。 */
+    static void mirrorNv21(byte[] pixels, int width, int height) {
+        for (int row = 0; row < height + height / 2; row++) {
+            int step = row < height ? 1 : 2;
+            for (int left = row * width, right = (row + 1) * width - step;
+                 left < right; left += step, right -= step) {
+                for (int channel = 0; channel < step; channel++) {
+                    byte value = pixels[left + channel];
+                    pixels[left + channel] = pixels[right + channel];
+                    pixels[right + channel] = value;
+                }
+            }
+        }
+    }
+
     /**
      * 根据传感器与屏幕角度得到不含自拍镜像的图像旋转角。
      */

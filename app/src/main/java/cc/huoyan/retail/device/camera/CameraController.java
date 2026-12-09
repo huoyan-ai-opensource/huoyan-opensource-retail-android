@@ -332,13 +332,22 @@ public final class CameraController {
             /** 当前代次独立像素交给页面，旧输出直接丢弃。 */
             @Override
             public void frame(byte[] rgb, int width, int height) {
+                publish(rgb, width, height, false);
+            }
+
+            @Override
+            public void nv21(byte[] pixels, int width, int height) {
+                publish(pixels, width, height, true);
+            }
+
+            private void publish(byte[] pixels, int width, int height, boolean nv21) {
                 if (token != generation) return;
                 if (firstFrame) {
                     firstFrame = false;
                     if (BuildConfig.DEBUG)
                         android.util.Log.d("CameraController", "[Biz] camera_source=" + type() + " frame=" + width + "x" + height);
                 }
-                CameraFrame frame = new CameraFrame(rgb, width, height, token);
+                CameraFrame frame = new CameraFrame(pixels, width, height, token, nv21);
                 for (FrameListener listener : listeners.values()) listener.onFrame(frame);
             }
 

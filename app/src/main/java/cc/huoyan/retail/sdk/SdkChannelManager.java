@@ -213,6 +213,8 @@ public final class SdkChannelManager {
             ws = session.getConfig().getChannel() == Channel.WS;
         }
         if (!ws) return client.image(frame.getRgb(), frame.getWidth(), frame.getHeight());
+        byte[] jpeg = frame.jpegFromNv21();
+        if (jpeg != null) return SdkImage.encoded(jpeg, frame.getWidth(), frame.getHeight(), SdkImage.FORMAT_JPEG);
         Bitmap bitmap = frame.toBitmap();
         try {
             return client.jpegImage(bitmap);

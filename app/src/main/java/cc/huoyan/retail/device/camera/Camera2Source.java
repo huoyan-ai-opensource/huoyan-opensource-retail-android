@@ -318,14 +318,34 @@ final class Camera2Source implements CameraSource {
             if (crop.width() > CameraFrame.MAX_RGB_EDGE || crop.height() > CameraFrame.MAX_RGB_EDGE
                     || (long) crop.width() * crop.height() > CameraFrame.MAX_RGB_PIXELS)
                 throw new IllegalArgumentException("相机帧超过 SDK 图像处理上限");
-            byte[] rgb = converter.toRgb(image.getPlanes(), crop, angle);
+            boolean jpeg = ((crop.left | crop.top | crop.width() | crop.height()) & 1) == 0
+                    && cc.huoyan.retail.sdk.SdkChannelManager.getInstance().getChannel()
+                    == cc.huoyan.sdk.client.SdkConfig.Channel.WS;
             int width = angle % 180 == 0 ? crop.width() : crop.height();
             int height = angle % 180 == 0 ? crop.height() : crop.width();
-            if (mirrored) CameraFrame.mirror(rgb, width, height);
+            byte[] rgb = null;
+            byte[] nv21 = null;
+            if (jpeg) {
+                Image.Plane[] planes = image.getPlanes();
+                java.nio.ByteBuffer[] data = new java.nio.ByteBuffer[3];
+                int[] rows = new int[3], steps = new int[3];
+                for (int plane = 0; plane < 3; plane++) {
+                    data[plane] = planes[plane].getBuffer();
+                    rows[plane] = planes[plane].getRowStride();
+                    steps[plane] = planes[plane].getPixelStride();
+                }
+                nv21 = YuvFrames.rotate(YuvFrames.nv21(data, rows, steps, crop.left, crop.top,
+                        crop.width(), crop.height()), crop.width(), crop.height(), angle);
+                if (mirrored) YuvFrames.mirrorNv21(nv21, width, height);
+            } else {
+                rgb = converter.toRgb(image.getPlanes(), crop, angle);
+                if (mirrored) CameraFrame.mirror(rgb, width, height);
+            }
             if (token != generation) return;
             opened = true;
             starting = false;
-            target.frame(rgb, width, height);
+            if (nv21 != null) target.nv21(nv21, width, height);
+            else target.frame(rgb, width, height);
         } catch (RuntimeException e) {
             main.post(() -> fail(token, LocalizedText.get(R.string.camera_native_frame_failed,
                     LocalizedText.message(context, e.getMessage()))));
