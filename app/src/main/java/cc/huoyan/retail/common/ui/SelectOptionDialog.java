@@ -154,20 +154,25 @@ public class SelectOptionDialog extends DialogFragment {
         window.setAttributes(params);
         android.graphics.Rect available = new android.graphics.Rect();
         requireActivity().getWindow().getDecorView().getWindowVisibleDisplayFrame(available);
-        int width = Math.min(dp(560), available.width() - dp(40));
+        int hostWidth = available.width() > 0 ? available.width() : getResources().getDisplayMetrics().widthPixels;
+        int hostHeight = available.height() > 0 ? available.height() : getResources().getDisplayMetrics().heightPixels;
+        int width = Math.max(1, Math.min(getResources().getDimensionPixelSize(R.dimen.dp_260),
+                hostWidth - getResources().getDimensionPixelSize(R.dimen.dp_20)));
         window.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
         ListView list = requireView().findViewById(R.id.selectOptions);
+        int rowWidth = Math.max(1, width - requireView().getPaddingLeft() - requireView().getPaddingRight());
         int total = 0;
         for (int i = 0; i < list.getAdapter().getCount(); i++) {
             View row = list.getAdapter().getView(i, null, list);
-            row.measure(View.MeasureSpec.makeMeasureSpec(width - dp(48), View.MeasureSpec.EXACTLY),
+            row.measure(View.MeasureSpec.makeMeasureSpec(rowWidth, View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
             total += row.getMeasuredHeight() + (i == 0 ? 0 : list.getDividerHeight());
         }
         list.getLayoutParams().height = 0;
         requireView().measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-        int maxListHeight = Math.max(dp(64), (int) (available.height() * 0.8f) - requireView().getMeasuredHeight());
+        int maxListHeight = Math.max(getResources().getDimensionPixelSize(R.dimen.dp_32),
+                (int) (hostHeight * 0.8f) - requireView().getMeasuredHeight());
         list.getLayoutParams().height = Math.min(total, maxListHeight);
         list.requestLayout();
     }
@@ -192,10 +197,4 @@ public class SelectOptionDialog extends DialogFragment {
         getParentFragmentManager().setFragmentResult(requireArguments().getString("key"), result);
     }
 
-    /**
-     * 转换弹窗尺寸。
-     */
-    private int dp(int value) {
-        return Math.round(value * getResources().getDisplayMetrics().density);
-    }
 }

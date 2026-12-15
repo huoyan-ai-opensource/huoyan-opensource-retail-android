@@ -8,6 +8,8 @@ import android.view.WindowManager;
 
 import androidx.fragment.app.DialogFragment;
 
+import cc.huoyan.retail.R;
+
 /**
  * 商品搜索弹窗的窗口约束，横竖屏共用可压缩列表的居中布局。
  */
@@ -32,9 +34,13 @@ public final class SearchDialogWindow {
         window.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN);
         Rect available = new Rect();
         fragment.requireActivity().getWindow().getDecorView().getWindowVisibleDisplayFrame(available);
-        float density = fragment.getResources().getDisplayMetrics().density;
+        android.content.res.Resources resources = fragment.getResources();
+        int width = available.width() > 0 ? available.width() : resources.getDisplayMetrics().widthPixels;
+        int height = available.height() > 0 ? available.height() : resources.getDisplayMetrics().heightPixels;
         window.setGravity(Gravity.CENTER);
-        window.setLayout(Math.min(Math.round(900 * density), available.width() - Math.round(32 * density)),
-                Math.min(Math.round(690 * density), available.height() - Math.round(48 * density)));
+        window.setLayout(Math.max(1, Math.min(resources.getDimensionPixelSize(R.dimen.dp_472),
+                        width - resources.getDimensionPixelSize(R.dimen.dp_16))),
+                Math.max(1, Math.min(resources.getDimensionPixelSize(R.dimen.dp_340),
+                        height - resources.getDimensionPixelSize(R.dimen.dp_24))));
     }
 }

@@ -183,11 +183,18 @@ public class ScanWechatQRCodeDialog extends DialogFragment implements QrScanPres
     @Override
     public void onStart() {
         super.onStart();
-        android.util.DisplayMetrics metrics = getResources().getDisplayMetrics();
-        int width = Math.min(metrics.widthPixels - Math.round(32 * metrics.density),
-                Math.round(520 * metrics.density));
-        requireDialog().getWindow().setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
+        requireDialog().getWindow().setLayout(dialogWidth(), ViewGroup.LayoutParams.WRAP_CONTENT);
         updatePreviewBounds(surfaceView.getRatioWidth(), surfaceView.getRatioHeight());
+    }
+
+    /**
+     * 窗口和预览共用同一宽度基准，窄屏保留两侧间距。
+     */
+    private int dialogWidth() {
+        int width = requireActivity().getWindow().getDecorView().getWidth();
+        if (width <= 0) width = getResources().getDisplayMetrics().widthPixels;
+        return Math.max(1, Math.min(getResources().getDimensionPixelSize(R.dimen.dp_260),
+                width - getResources().getDimensionPixelSize(R.dimen.dp_16)));
     }
 
     /**
@@ -198,11 +205,12 @@ public class ScanWechatQRCodeDialog extends DialogFragment implements QrScanPres
             imageWidth = 4;
             imageHeight = 3;
         }
-        android.util.DisplayMetrics metrics = getResources().getDisplayMetrics();
-        int maxWidth = Math.min(metrics.widthPixels - Math.round(32 * metrics.density),
-                Math.round(520 * metrics.density)) - Math.round(40 * metrics.density);
-        float scale = Math.min((float) maxWidth / imageWidth, Math.min(metrics.heightPixels * 0.55f,
-                Math.max(1, metrics.heightPixels - Math.round(180 * metrics.density))) / imageHeight);
+        int windowHeight = requireActivity().getWindow().getDecorView().getHeight();
+        if (windowHeight <= 0) windowHeight = getResources().getDisplayMetrics().heightPixels;
+        int maxWidth = Math.max(1, dialogWidth() - 2 * getResources().getDimensionPixelSize(R.dimen.dp_10));
+        float maxHeight = Math.min(windowHeight * 0.55f,
+                Math.max(1, windowHeight - getResources().getDimensionPixelSize(R.dimen.dp_90)));
+        float scale = Math.min((float) maxWidth / imageWidth, maxHeight / imageHeight);
         int width = Math.round(imageWidth * scale);
         int height = Math.round(imageHeight * scale);
         ViewGroup.LayoutParams bounds = previewContainer.getLayoutParams();

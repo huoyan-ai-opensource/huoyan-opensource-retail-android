@@ -11,8 +11,7 @@
         android:background="@drawable/bg_white_radius_5"
         android:gravity="center"
         android:orientation="vertical"
-        android:paddingHorizontal="@dimen/dp_20"
-        android:paddingVertical="@dimen/dp_20">
+        android:padding="@dimen/dp_12">
 
         <TextView
             android:id="@+id/textView"
@@ -20,7 +19,7 @@
             android:layout_height="wrap_content"
             android:gravity="center"
             android:textColor="#293A51"
-            android:textSize="@dimen/sp_12"
+            android:textSize="@dimen/sp_10"
             android:textStyle="bold" />
 
         <cc.huoyan.retail.common.ui.TextProgressBar
@@ -35,7 +34,7 @@
 
         <TextView
             android:id="@+id/close"
-            android:layout_width="wrap_content"
+            android:layout_width="@dimen/dp_100"
             android:layout_height="wrap_content"
             android:minHeight="@dimen/dp_24"
             android:layout_marginTop="@dimen/dp_8"
@@ -43,8 +42,8 @@
             android:clickable="true"
             android:focusable="true"
             android:gravity="center"
-            android:paddingHorizontal="@dimen/dp_44"
-            android:paddingVertical="@dimen/dp_8"
+            android:paddingHorizontal="@dimen/dp_8"
+            android:paddingVertical="@dimen/dp_4"
             android:text="@string/button_close"
             android:textColor="#555555"
             android:textSize="@dimen/sp_8" />

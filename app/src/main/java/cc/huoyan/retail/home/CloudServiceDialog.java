@@ -227,14 +227,16 @@ public final class CloudServiceDialog extends DialogFragment implements CloudSer
         Dialog dialog = getDialog();
         if (content == null || dialog == null || dialog.getWindow() == null) return;
         Window window = dialog.getWindow();
-        float density = getResources().getDisplayMetrics().density;
         View decor = requireActivity().getWindow().getDecorView();
         boolean compact = getResources().getConfiguration().orientation
                 == android.content.res.Configuration.ORIENTATION_LANDSCAPE
                 && content.findViewById(R.id.cloudMarketing).getVisibility() != View.VISIBLE;
-        ((cc.huoyan.retail.common.ui.BoundedDialogLayout) content)
-                .setMaxHeight(decor.getHeight() - Math.round(32 * density));
-        window.setLayout(Math.min(Math.round((compact ? 672 : 840) * density), decor.getWidth() - Math.round(32 * density)),
+        int width = decor.getWidth() > 0 ? decor.getWidth() : getResources().getDisplayMetrics().widthPixels;
+        int height = decor.getHeight() > 0 ? decor.getHeight() : getResources().getDisplayMetrics().heightPixels;
+        int inset = getResources().getDimensionPixelSize(R.dimen.dp_16);
+        int preferredWidth = getResources().getDimensionPixelSize(compact ? R.dimen.dp_340 : R.dimen.dp_400);
+        ((cc.huoyan.retail.common.ui.BoundedDialogLayout) content).setMaxHeight(height - inset);
+        window.setLayout(Math.max(1, Math.min(preferredWidth, width - inset)),
                 WindowManager.LayoutParams.WRAP_CONTENT);
     }
 

@@ -103,15 +103,16 @@ public final class SearchKeyboard {
      * 创建字母数字键盘，删除键按 Unicode 码点处理。
      */
     private void buildKeyboard(LinearLayout keyboard) {
+        int rowHeight = keyboard.getResources().getDimensionPixelSize(R.dimen.dp_24);
         for (String letters : new String[]{"1234567890", "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"}) {
             LinearLayout row = new LinearLayout(query.getContext());
             row.setGravity(android.view.Gravity.CENTER);
-            keyboard.addView(row, new LinearLayout.LayoutParams(-1, dp(48)));
+            keyboard.addView(row, new LinearLayout.LayoutParams(-1, rowHeight));
             for (char letter : letters.toCharArray())
                 addKey(row, String.valueOf(letter), () -> insert(String.valueOf(letter)), 1);
         }
         LinearLayout row = new LinearLayout(query.getContext());
-        keyboard.addView(row, new LinearLayout.LayoutParams(-1, dp(48)));
+        keyboard.addView(row, new LinearLayout.LayoutParams(-1, rowHeight));
         addKey(row, query.getContext().getString(R.string.goods_clear), () -> query.setText(""), 1, R.drawable.keypad_clear, Color.WHITE);
         addKey(row, query.getContext().getString(R.string.goods_space), () -> insert(" "), 2);
         addKey(row, "⌫", () -> {
@@ -137,7 +138,7 @@ public final class SearchKeyboard {
     private void addKey(LinearLayout row, String label, Runnable action, int weight, int background, int textColor) {
         TextView key = new TextView(query.getContext());
         key.setText(label);
-        key.setTextSize(18);
+        key.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, key.getResources().getDimension(R.dimen.sp_9));
         key.setTextColor(textColor);
         key.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(query.getContext(), R.font.retail_sans),
                 background == R.drawable.land_card ? android.graphics.Typeface.NORMAL : android.graphics.Typeface.BOLD);
@@ -151,7 +152,8 @@ public final class SearchKeyboard {
         key.setClickable(true);
         key.setOnClickListener(v -> action.run());
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -1, weight);
-        params.setMargins(dp(2), dp(2), dp(2), dp(2));
+        int gap = key.getResources().getDimensionPixelSize(R.dimen.dp_1);
+        params.setMargins(gap, gap, gap, gap);
         row.addView(key, params);
     }
 
@@ -164,10 +166,4 @@ public final class SearchKeyboard {
         query.setSelection(start + value.length());
     }
 
-    /**
-     * 将键盘尺寸转换为当前设备像素。
-     */
-    private int dp(int value) {
-        return Math.round(value * query.getResources().getDisplayMetrics().density);
-    }
 }

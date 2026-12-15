@@ -35,7 +35,7 @@
             android:paddingHorizontal="@dimen/dp_2"
             android:paddingVertical="@dimen/dp_1"
             android:text="@string/learning_new"
-            android:textSize="@dimen/sp_4_5"
+            android:textSize="@dimen/sp_7"
             android:background="#3F3EED"
             android:textColor="#FFFFFF" />
 

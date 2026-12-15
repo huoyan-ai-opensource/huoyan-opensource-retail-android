@@ -7,6 +7,8 @@ import android.graphics.Paint;
 import android.util.AttributeSet;
 import android.widget.ProgressBar;
 
+import cc.huoyan.retail.R;
+
 /**
  * 下载进度条；沿用主题圆角轨道，并将白色百分比绘制在当前进度位置。
  */
@@ -49,12 +51,12 @@ public class TextProgressBar extends ProgressBar {
     }
 
     /**
-     * 沿用原有白色文字、字号及居中对齐方式。
+     * 百分比与弹窗正文使用同一套字号资源。
      */
     private void init() {
-        textPaint = new Paint();
+        textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         textPaint.setColor(Color.WHITE);
-        textPaint.setTextSize(20);
+        textPaint.setTextSize(getResources().getDimension(R.dimen.sp_9));
         textPaint.setTextAlign(Paint.Align.CENTER);
     }
 
@@ -70,7 +72,7 @@ public class TextProgressBar extends ProgressBar {
         float progressRatio = (float) progress / max;
         int width = getWidth();
         String text = (int) (progressRatio * 100) + "%";
-        float textInset = textPaint.measureText(text) / 2 + 4;
+        float textInset = textPaint.measureText(text) / 2 + getResources().getDimension(R.dimen.dp_2);
         float textX = Math.max(textInset, Math.min(progressRatio * width, width - textInset));
         Paint.FontMetrics metrics = textPaint.getFontMetrics();
         float textY = (getHeight() - metrics.ascent - metrics.descent) / 2;
