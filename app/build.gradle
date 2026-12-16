@@ -12,7 +12,7 @@ plugins {
 }
 
 // 发布工作流按 tag 注入版本名，本地构建使用当前版本。
-def appVersionName = providers.gradleProperty('appVersionName').getOrElse('2.0.7')
+def appVersionName = providers.gradleProperty('appVersionName').getOrElse('2.0.8')
 if (!(appVersionName ==~ /(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)/)) {
     throw new GradleException('版本号必须为 MAJOR.MINOR.PATCH，例如 2.0.0；tag 可加 v 前缀。')
 }
@@ -25,7 +25,7 @@ android {
         applicationId "cc.huoyan.retail"
         minSdk project.properties.minSdkVersion.toInteger()
         targetSdk project.properties.targetSdkVersion.toInteger()
-        versionCode 8
+        versionCode 9
         versionName appVersionName
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"

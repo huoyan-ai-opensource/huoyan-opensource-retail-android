@@ -6,7 +6,7 @@ App、SDK 客户端 JAR、独立 SDK APK 和模型分别发布，版本号不要
 
 | 部分 | 当前基线 | 查看位置 |
 | --- | --- | --- |
-| 零售 App | 默认 `2.0.7`，`versionCode=8`，包名 `cc.huoyan.retail` | `app/build.gradle`；App 首页与设备授权页 |
+| 零售 App | 默认 `2.0.8`，`versionCode=9`，包名 `cc.huoyan.retail` | `app/build.gradle`；App 首页与设备授权页 |
 | SDK 客户端 JAR | `2.0.3`，Java 11，Android API 24+ | `app/src/main/libs/huoyan-sdk-client-2.0.3.jar`；`huoyan-sdk-client/build.gradle` |
 | 独立 SDK APK | 需配套火眼识物 SDK，包名 `cc.huoyan` | App 的 SDK 版本信息或 JAR `getCapabilities()` |
 | 授权模型查询协议 | 接入指南以 SDK 壳 `0.1.3`、AIDL `api_version=3` 介绍双查询接口 | [激活与切换模型](../huoyan-sdk-client/INTEGRATION_GUIDE.md#connect-sdk) |
@@ -15,6 +15,10 @@ App、SDK 客户端 JAR、独立 SDK APK 和模型分别发布，版本号不要
 这是当前文档和源码要求，不是对任意 `0.1.3+` SDK 的完整兼容承诺。当前 JAR 初始化还会传递宿主 App 的 `versionName`：AIDL 使用 `init(String appVersion)`，WS 使用 `params.app_version`。取得 SDK 时应确认其支持该签名、当前接口集合、账号配置、目标芯片及模型；同一个版本标签下也不要自行混用来源不明的 APK、JAR 和原生库。
 
 SDK 版本未知时显示 `unknown` 或 `—`，不等于模型未就绪。反过来，模型就绪也不能证明所有新增接口存在。实际配套以 Release 说明和项目方交付清单为准；Release 还未列出新组合时，先确认再批量升级。
+
+## SDK 覆盖升级
+
+随 App 2.0.8 提供的 JAR 2.0.3 已验证以下场景。在 Android 11 模拟器上单独运行识物客户端，将识物 SDK 从 2.0.8 覆盖升级到 2.0.11，AIDL 和本机 WebSocket 均能在原进程中重新取得新版 SDK 状态和版本。验证范围限于通信恢复，不含模型推理、秤或打印机。
 
 ## 通信和运行边界
 
