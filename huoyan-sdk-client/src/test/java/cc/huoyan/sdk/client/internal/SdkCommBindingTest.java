@@ -69,7 +69,7 @@ public class SdkCommBindingTest {
         assertEquals("delays 仅承载在途任务", 1, scheduler.delays.size());
 
         assertEquals("首绑 + 两次重试", 3, ops.bindCount);
-        assertEquals("bindService=false 时连接未注册，无需解绑", 0, ops.unbindCount);
+        assertEquals("每次失败都释放可能已登记的回调", 3, ops.unbindCount);
     }
 
     // ---- 绑定发起异常折算（2026-08-26 C50 真机 bindService 抛 SecurityException 崩溃回归） ----
@@ -84,7 +84,7 @@ public class SdkCommBindingTest {
         assertEquals(1, throwingOps.bindCount);
         assertEquals("异常折算为拒绝，退避重连承载", 1, scheduler.delayed.size());
         assertEquals(500L, (long) scheduler.delays.get(0));
-        assertEquals("bind 抛异常时连接未注册，无需解绑", 0, throwingOps.unbindCount);
+        assertEquals("异常后也释放本轮回调", 1, throwingOps.unbindCount);
         assertTrue(log.messages.contains("[Biz] aidl_bind_error=SecurityException"));
         assertTrue(log.messages.contains("[Biz] aidl_connect=0"));
         assertFalse(binding.isConnected());
@@ -125,7 +125,7 @@ public class SdkCommBindingTest {
 
         binding.onRemoteException();   // Binder 调用失败 → 重连
         scheduler.runPosted();
-        assertEquals("断线重绑先解旧绑定", 1, ops.unbindCount);
+        assertEquals("三次绑定失败和一次断线都须释放", 4, ops.unbindCount);
         assertEquals("连接成功后退避清零", 500L, (long) scheduler.delays.get(0));
     }
 
@@ -163,19 +163,47 @@ public class SdkCommBindingTest {
     }
 
     @Test
-    public void nullBinding_unbinds_andStopsReconnectForever() {
+    public void packageUpdate_reconnectsOnce_andIgnoresOldCallbacks() {
         binding.bind();
         binding.connected(new FakeSdkCommService());
-        assertTrue(binding.isConnected());
+        ServiceConnection old = ops.lastConnection;
 
-        binding.nullBinding();
+        old.onServiceDisconnected(null);
+        old.onBindingDied(null);
+        old.onNullBinding(null);
         assertFalse(binding.isConnected());
-        assertEquals(1, ops.unbindCount);
-
-        binding.bind();   // 契约级故障后永不再连
-        assertEquals(1, ops.bindCount);
-        binding.onRemoteException();
         scheduler.runPosted();
+        assertEquals(1, ops.unbindCount);
+        assertEquals(1, scheduler.delayed.size());
+        assertEquals(500L, (long) scheduler.delays.get(0));
+        scheduler.runLastDelayed();
+        assertEquals(2, ops.bindCount);
+
+        FakeSdkCommService current = new FakeSdkCommService();
+        binding.connected(current);
+        old.onNullBinding(null);
+        old.onBindingDied(null);
+        old.onServiceDisconnected(null);
+        scheduler.runPosted();
+        assertSame(current, binding.service());
+        assertEquals(0, scheduler.delayed.size());
+    }
+
+    @Test
+    public void repeatedNullBinding_backsOff_untilExplicitClose() {
+        binding.bind();
+        ops.lastConnection.onNullBinding(null);
+        scheduler.runPosted();
+        assertEquals(500L, (long) scheduler.delays.get(0));
+        scheduler.runLastDelayed();
+        ops.lastConnection.onNullBinding(null);
+        scheduler.runPosted();
+        assertEquals(1000L, (long) scheduler.delays.get(0));
+        Runnable lateRetry = scheduler.delayed.get(0);
+        binding.close();
+        lateRetry.run();
+        assertEquals(2, ops.bindCount);
+        assertEquals(2, ops.unbindCount);
         assertEquals(0, scheduler.delayed.size());
     }
 

@@ -142,12 +142,12 @@ public final class SdkCommBinding {
     private final BindOps bindOps;
     private final Scheduler main;
     private final EventLog eventLog;
-    private final ServiceConnection connection = new SdkConnection();
+    // 每次绑定单独持有回调，覆盖安装期间上一轮的迟到通知不能拆掉新连接。
+    private SdkConnection connection;
 
     private ISdkCommService sdk;      // null = 当前断开
-    private boolean bindRequested;    // bindService 已发起且未 unbind
     private boolean reconnectPending; // 已有退避重连任务在途
-    private boolean closed;           // close()/onNullBinding 后永不再连
+    private boolean closed;           // 只有调用方主动关闭才停止重连
     private int backoffAttempt;
 
     /**
@@ -179,23 +179,22 @@ public final class SdkCommBinding {
      * 不向调用方上抛——走退避重连，不崩溃。
      */
     public synchronized void bind() {
-        if (closed || bindRequested) {
+        if (closed || connection != null || reconnectPending) {
             return;
         }
-        bindRequested = true;
+        connection = new SdkConnection();
         boolean accepted;
         try {
             accepted = bindOps.bind(connection);
         } catch (RuntimeException e) {
             // 签名不符/SDK 未安装等准入失败不应崩溃（2026-08-26 C50 真机实测
             // bindService 抛 SecurityException 启动崩溃）：折算为 bind 拒绝，由
-            // 退避重连承载；bind 抛异常时连接未注册，同 false 路径无需解绑
+            // 退避重连承载。系统可能已登记回调，统一在重试前释放。
             eventLog.biz("[Biz] aidl_bind_error=" + e.getClass().getSimpleName());
             accepted = false;
         }
         eventLog.biz("[Biz] aidl_connect=" + (accepted ? "1" : "0"));
         if (!accepted) {
-            bindRequested = false;   // SDK 未安装/组件不可用/包不可见
             scheduleReconnect();
         }
     }
@@ -246,12 +245,24 @@ public final class SdkCommBinding {
     public synchronized void close() {
         closed = true;
         main.cancelPending();
-        if (bindRequested) {
-            bindRequested = false;
-            bindOps.unbind(connection);
-        }
-        sdk = null;
+        releaseBinding();
         eventLog.biz("[Biz] aidl_disconnect=close");
+    }
+
+    /**
+     * 持锁释放本轮绑定，包括已登记回调但 bindService 返回 false 的情况。
+     */
+    private void releaseBinding() {
+        SdkConnection previous = connection;
+        connection = null;
+        sdk = null;
+        if (previous != null) {
+            try {
+                bindOps.unbind(previous);
+            } catch (IllegalArgumentException ignored) {
+                // 系统已解绑。
+            }
+        }
     }
 
     /**
@@ -293,23 +304,20 @@ public final class SdkCommBinding {
     }
 
     /**
-     * 宿主更新/卸载等导致绑定死亡（onBindingDied，API 28+）：同断线处理。
+     * 宿主更新/卸载等导致绑定死亡（onBindingDied，API 26+）：同断线处理。
      */
     void bindingDied() {
         serviceDisconnected();
     }
 
     /**
-     * onBind 返回 null（契约级故障）：重连无意义，解绑并停止重连、上报人工介入。
+     * SDK 覆盖安装时，绑定死亡后还可能收到空绑定。与前面的断线通知共用一次退避。
      */
-    void nullBinding() {
-        synchronized (this) {
-            sdk = null;
-            bindRequested = false;
-            closed = true;
-        }
+    synchronized void nullBinding() {
+        if (closed) return;
+        sdk = null;
         eventLog.biz("[Biz] aidl_null_binding=1");
-        bindOps.unbind(connection);
+        markDisconnectedAndReconnect();
     }
 
     /**
@@ -324,33 +332,38 @@ public final class SdkCommBinding {
         return Math.min(BACKOFF_FIRST_MS << shift, BACKOFF_MAX_MS);
     }
 
-    private void markDisconnectedAndReconnect() {
-        main.post(this::scheduleReconnect); // 统一回主线程串行化
+    /**
+     * 断线通知只对收到它的这次绑定生效。
+     */
+    private synchronized void markDisconnectedAndReconnect() {
+        if (closed || reconnectPending) return;
+        SdkConnection lost = connection;
+        main.post(() -> {
+            synchronized (SdkCommBinding.this) {
+                if (lost == connection) scheduleReconnect();
+            }
+        });
     }
 
+    /**
+     * 合并系统重复通知，按原退避策略重新绑定，不重放业务调用。
+     */
     private synchronized void scheduleReconnect() {
-        if (closed) {
-            return;
-        }
-        if (bindRequested) {  // onServiceDisconnected/onBindingDied 场景：旧绑定先解掉再重绑
-            bindRequested = false;
-            try {
-                bindOps.unbind(connection);
-            } catch (IllegalArgumentException ignored) {
-                // 连接本就未注册（如 bindService 曾返回 false）：忽略
-            }
-        }
-        if (reconnectPending) {
-            return;           // 已有退避任务在途，不叠加
-        }
+        if (closed || reconnectPending) return;
+        releaseBinding();
         reconnectPending = true;
         long delayMs = backoffDelayMs(backoffAttempt);
         backoffAttempt++;
         eventLog.biz("[Biz] aidl_reconnect delay_ms=" + delayMs + " attempt=" + backoffAttempt);
-        main.postDelayed(() -> {
-            reconnectPending = false;
-            bind();
-        }, delayMs);
+        main.postDelayed(this::retryBinding, delayMs);
+    }
+
+    /**
+     * 延迟到期时仍由 bind 核对主动关闭状态。
+     */
+    private synchronized void retryBinding() {
+        reconnectPending = false;
+        bind();
     }
 
     /**
@@ -360,24 +373,32 @@ public final class SdkCommBinding {
 
         @Override
         public void onServiceConnected(ComponentName name, IBinder binder) {
-            connected(ISdkCommService.Stub.asInterface(binder));
+            synchronized (SdkCommBinding.this) {
+                if (connection == this) connected(ISdkCommService.Stub.asInterface(binder));
+            }
         }
 
         @Override
         public void onServiceDisconnected(ComponentName name) {
             // 服务进程死亡；BIND_AUTO_CREATE 下系统会尝试重建，
             // 客户端仍主动解绑 + 退避重绑兜底（重建失败/被系统放弃的场景）
-            serviceDisconnected();
+            synchronized (SdkCommBinding.this) {
+                if (connection == this) serviceDisconnected();
+            }
         }
 
         @Override
-        public void onBindingDied(ComponentName name) {  // API 28+ 才会回调
-            bindingDied();
+        public void onBindingDied(ComponentName name) {  // API 26+ 才会回调
+            synchronized (SdkCommBinding.this) {
+                if (connection == this) bindingDied();
+            }
         }
 
         @Override
-        public void onNullBinding(ComponentName name) {  // API 26+ 才会回调
-            nullBinding();
+        public void onNullBinding(ComponentName name) {  // API 28+ 才会回调
+            synchronized (SdkCommBinding.this) {
+                if (connection == this) nullBinding();
+            }
         }
     }
 }

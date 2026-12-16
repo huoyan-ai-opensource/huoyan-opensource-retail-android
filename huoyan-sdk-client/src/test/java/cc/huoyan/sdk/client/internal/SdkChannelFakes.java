@@ -39,11 +39,13 @@ final class SdkChannelFakes {
     static final class RecordingBindOps implements SdkCommBinding.BindOps {
 
         boolean bindAccepted = true;
+        ServiceConnection lastConnection;
         int bindCount;
         int unbindCount;
 
         @Override
         public boolean bind(ServiceConnection connection) {
+            lastConnection = connection;
             bindCount++;
             return bindAccepted;
         }

@@ -6,7 +6,9 @@ import com.alibaba.fastjson.JSONObject;
 import cc.huoyan.sdk.client.internal.ws.WsV2Codec;
 
 import org.java_websocket.WebSocket;
+import org.java_websocket.client.WebSocketClient;
 import org.java_websocket.handshake.ClientHandshake;
+import org.java_websocket.handshake.ServerHandshake;
 import org.java_websocket.server.WebSocketServer;
 import org.junit.Test;
 
@@ -399,6 +401,79 @@ public class WsSdkBridgeWireTest {
         assertEquals(2, disconnects.get());
     }
 
+    @Test(timeout = 10000)
+    public void disconnect_releasesBridgeLockBeforeSocketClose() throws Exception {
+        WsSdkBridge bridge = new WsSdkBridge(WsV2Codec.Endpoint.def(), message -> {
+        }, () -> true);
+        java.lang.reflect.Field started = WsSdkBridge.class.getDeclaredField("started");
+        started.setAccessible(true);
+        ((java.util.concurrent.atomic.AtomicBoolean) started.get(bridge)).set(true);
+        java.lang.reflect.Field socket = WsSdkBridge.class.getDeclaredField("client");
+        socket.setAccessible(true);
+        CountDownLatch closed = new CountDownLatch(1);
+        socket.set(bridge, new WebSocketClient(java.net.URI.create("ws://127.0.0.1/")) {
+            @Override
+            public void close() {
+                assertFalse("引擎关闭回调也需要桥锁", Thread.holdsLock(bridge));
+                closed.countDown();
+            }
+
+            @Override
+            public void onOpen(ServerHandshake handshake) {
+            }
+
+            @Override
+            public void onMessage(String message) {
+            }
+
+            @Override
+            public void onClose(int code, String reason, boolean remote) {
+            }
+
+            @Override
+            public void onError(Exception ex) {
+            }
+        });
+        bridge.disconnect();
+        assertEquals(0, closed.getCount());
+        assertNull(socket.get(bridge));
+    }
+
+    @Test(timeout = 15000)
+    public void reconnect_restartsLocalService_andClosesLateHandshakeOnly() throws Exception {
+        RecordingServer server = new RecordingServer();
+        server.start();
+        assertTrue(server.started.await(3, TimeUnit.SECONDS));
+        BlockingQueue<String> opened = new LinkedBlockingQueue<>();
+        java.util.concurrent.atomic.AtomicInteger starts = new java.util.concurrent.atomic.AtomicInteger();
+        WsSdkBridge bridge = new WsSdkBridge(new WsV2Codec.Endpoint("127.0.0.1", server.getPort(), "/ws"),
+                message -> {
+                    if (message.startsWith("[Biz] ws_connect ")) opened.add(message);
+                }, () -> true, () -> {
+            starts.incrementAndGet();
+            return null;
+        });
+        try {
+            bridge.connect();
+            assertNotNull(opened.poll(3, TimeUnit.SECONDS));
+            java.lang.reflect.Field socket = WsSdkBridge.class.getDeclaredField("client");
+            socket.setAccessible(true);
+            WebSocketClient old = (WebSocketClient) socket.get(bridge);
+            old.onError(new java.io.IOException("模拟升级断线"));
+            assertNotNull(opened.poll(5, TimeUnit.SECONDS));
+            assertNotSame(old, socket.get(bridge));
+            assertEquals(2, starts.get());
+            old.onOpen(null);
+            assertTrue(server.closed.await(3, TimeUnit.SECONDS));
+            old.onClose(1000, "旧连接关闭", false);
+            assertTrue(bridge.isConnected());
+            assertEquals(0, bridge.init("1.2.3").getCode());
+        } finally {
+            bridge.disconnect();
+            server.stop(1000);
+        }
+    }
+
     /**
      * 长任务未返回时，下载与学习进度仍可独立查询，终态按学习统计映射。
      */
@@ -489,6 +564,7 @@ public class WsSdkBridgeWireTest {
 
     private static final class RecordingServer extends WebSocketServer {
         final CountDownLatch started = new CountDownLatch(1);
+        final CountDownLatch closed = new CountDownLatch(1);
         final BlockingQueue<JSONObject> requests = new LinkedBlockingQueue<>();
         final BlockingQueue<WsV2Codec.Frame> images = new LinkedBlockingQueue<>();
         volatile boolean imageMode;
@@ -516,6 +592,7 @@ public class WsSdkBridgeWireTest {
 
         @Override
         public void onClose(WebSocket socket, int code, String reason, boolean remote) {
+            closed.countDown();
         }
 
         @Override

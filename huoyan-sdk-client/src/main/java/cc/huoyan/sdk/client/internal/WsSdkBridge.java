@@ -195,11 +195,6 @@ public final class WsSdkBridge implements SdkChannelBridge {
         if (!started.compareAndSet(false, true)) {
             return;
         }
-        localService = localServiceFactory.get();
-        if (localService != null) {
-            localService.connect();
-            eventLog.biz("[Biz] ws_sdk_start=bind_service");
-        }
         reconnectDelay = RECONNECT_INITIAL_MS;
         reconnectExecutor = Executors.newSingleThreadScheduledExecutor(runnable -> {
             Thread thread = new Thread(runnable, "ws-sdk-reconnect");
@@ -210,20 +205,31 @@ public final class WsSdkBridge implements SdkChannelBridge {
     }
 
     @Override
-    public synchronized void disconnect() {
-        if (!started.compareAndSet(true, false)) {
-            return;
-        }
-        if (localService != null) {
-            localService.disconnect();
-            localService = null;
-        }
+    public void disconnect() {
         WebSocketClient current;
-        synchronized (sendLock) {
-            current = client;
-            client = null;
+        synchronized (this) {
+            if (!started.compareAndSet(true, false)) {
+                return;
+            }
+            if (localService != null) {
+                localService.disconnect();
+                localService = null;
+            }
+            synchronized (sendLock) {
+                current = client;
+                client = null;
+            }
+            connected = false;
+            ScheduledExecutorService executor = reconnectExecutor;
+            reconnectExecutor = null;
+            reconnectScheduled.set(false);
+            if (executor != null) {
+                executor.shutdownNow();
+            }
+            int dropped = pending.failAll("通道已断开（disconnect）");
+            eventLog.biz("[Biz] ws_disconnect manual pending_dropped=" + dropped);
         }
-        connected = false;
+        // 网络线程可能持有引擎锁回调 onClose，释放桥锁后再关闭旧连接。
         if (current != null) {
             try {
                 current.close();
@@ -231,13 +237,6 @@ public final class WsSdkBridge implements SdkChannelBridge {
                 // 已断链路上 close 异常无需处理
             }
         }
-        ScheduledExecutorService executor = reconnectExecutor;
-        reconnectExecutor = null;
-        if (executor != null) {
-            executor.shutdownNow();
-        }
-        int dropped = pending.failAll("通道已断开（disconnect）");
-        eventLog.biz("[Biz] ws_disconnect manual pending_dropped=" + dropped);
     }
 
     @Override
@@ -259,10 +258,12 @@ public final class WsSdkBridge implements SdkChannelBridge {
                 : WsParcelMapper.base(response);
     }
 
-    /** 通过现有 WS 会话发送应用资料，不把资料混入识别请求。 */
+    /**
+     * 通过现有 WS 会话发送应用资料，不把资料混入识别请求。
+     */
     @Override
     public BaseResultParcel reportClientAppInfo(String appPackage, String appName,
-            String appVersion, String sn) {
+                                                String appVersion, String sn) {
         JSONObject params = new JSONObject();
         params.put("app_package", appPackage);
         params.put("app_name", appName);
@@ -692,18 +693,31 @@ public final class WsSdkBridge implements SdkChannelBridge {
     /**
      * 建立新连接（每次重连新建客户端实例；连接失败经 onClose/onError 进退避）。
      */
-    private void openConnection() {
-        if (!started.get()) {
-            return;
+    private synchronized void openConnection() {
+        if (!started.get()) return;
+        // 本机 AIDL 桥自行重绑。低版本仅能启动服务，随 WS 退避再次拉起；远端不操作本机。
+        if (localService == null) {
+            localService = localServiceFactory.get();
+            if (localService != null) {
+                localService.connect();
+                eventLog.biz("[Biz] ws_sdk_start=bind_service");
+            }
         }
         final WebSocketClient fresh;
         try {
             fresh = new WebSocketClient(new URI(endpoint.toUrl())) {
                 @Override
                 public void onOpen(ServerHandshake handshake) {
-                    connected = true;
-                    reconnectDelay = RECONNECT_INITIAL_MS;
-                    eventLog.biz("[Biz] ws_connect endpoint=" + endpoint.toUrl());
+                    synchronized (WsSdkBridge.this) {
+                        if (client == this) {
+                            connected = true;
+                            reconnectDelay = RECONNECT_INITIAL_MS;
+                            eventLog.biz("[Biz] ws_connect endpoint=" + endpoint.toUrl());
+                            return;
+                        }
+                    }
+                    // 手动关闭时可能仍处于握手阶段。
+                    close();
                 }
 
                 @Override
@@ -724,13 +738,13 @@ public final class WsSdkBridge implements SdkChannelBridge {
 
                 @Override
                 public void onClose(int code, String reason, boolean remote) {
-                    onTransportLost("连接关闭 code=" + code
+                    onTransportLost(this, "连接关闭 code=" + code
                             + (reason == null || reason.isEmpty() ? "" : " reason=" + reason));
                 }
 
                 @Override
                 public void onError(Exception ex) {
-                    onTransportLost("连接异常："
+                    onTransportLost(this, "连接异常："
                             + (ex == null ? "unknown" : ex.getClass().getSimpleName()));
                 }
             };
@@ -745,14 +759,16 @@ public final class WsSdkBridge implements SdkChannelBridge {
         try {
             fresh.connect();
         } catch (Exception e) {
-            onTransportLost("connect 发起失败：" + e.getMessage());
+            onTransportLost(fresh, "connect 发起失败：" + e.getMessage());
         }
     }
 
     /**
      * 传输层失守（onClose/onError 均达）：断开态落定 + 在途作废 + 退避重连。
      */
-    private void onTransportLost(String detail) {
+    private synchronized void onTransportLost(WebSocketClient lost, String detail) {
+        // 旧连接的迟到回调不得令新连接断线，或清除新连接的在途请求。
+        if (client != lost) return;
         connected = false;
         int dropped = pending.failAll(detail);
         eventLog.biz("[Biz] ws_disconnect detail=" + detail + " pending_dropped=" + dropped);
@@ -778,9 +794,12 @@ public final class WsSdkBridge implements SdkChannelBridge {
         }
         try {
             executor.schedule(() -> {
-                reconnectScheduled.set(false);
-                if (started.get() && !connected) {
-                    openConnection();
+                synchronized (WsSdkBridge.this) {
+                    if (executor != reconnectExecutor) return;
+                    reconnectScheduled.set(false);
+                    if (started.get() && !connected) {
+                        openConnection();
+                    }
                 }
             }, delay, TimeUnit.MILLISECONDS);
         } catch (RejectedExecutionException e) {
